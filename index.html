@@ -57,6 +57,10 @@ label{font-size:12px;color:var(--muted);display:block}
 .entry:first-child{border:0}
 .pill{font-size:11px;background:var(--panel2);color:var(--muted);padding:4px 8px;border-radius:20px}
 .pill.batch{background:color-mix(in srgb,var(--green) 25%,var(--panel2));color:var(--txt)}
+.pill.ref{background:color-mix(in srgb,var(--accent) 24%,var(--panel2));color:var(--txt);white-space:nowrap}
+.refhead{margin:14px 0 2px;font-size:12px;font-weight:700;color:var(--muted)}
+.checkrow{display:flex;gap:8px;align-items:flex-start;margin:4px 0 12px;font-size:14px;color:var(--txt)}
+.checkrow input{width:auto;margin:3px 0 0}
 .product{padding:12px 0;border-top:1px solid var(--line)}.product:first-child{border:0}
 .empty{text-align:center;padding:28px;color:var(--muted)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px}
@@ -71,7 +75,7 @@ label{font-size:12px;color:var(--muted);display:block}
 dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:18px;width:min(560px,94vw);padding:18px;max-height:90vh;overflow:auto}
 dialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
 .searchbox{position:relative}
-.prodlist{max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:11px;margin-bottom:10px}
+.prodlist{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:11px;margin-bottom:10px}
 .prodlist div{padding:9px 11px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}
 .prodlist div:last-child{border:0}
 .prodlist div:hover,.prodlist div.sel{background:var(--panel2)}
@@ -128,7 +132,7 @@ dialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
 <section id="catalog" hidden>
 <div class="row"><h2>Каталог продуктов</h2><div class="actions"><button class="secondary" onclick="openBarcodeProduct()">▣ Штрихкод</button><button onclick="openProduct()">＋ Продукт</button></div></div>
 <div class="card">
-<input id="search" placeholder="Поиск: название или бренд" oninput="renderCatalog()">
+<input id="search" placeholder="Поиск: свои и справочник" oninput="renderCatalog()">
 <div class="formgrid">
 <div><label>Категория</label>
 <select id="catFilter" onchange="renderCatalog()">
@@ -146,6 +150,7 @@ dialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
 </select></div>
 </div>
 <div id="products"></div>
+<div id="refProducts"></div>
 </div>
 </section>
 <section id="dishes" hidden>
@@ -545,13 +550,83 @@ function openDishAdd(dishId,entry=null){
   $('dlg').showModal();
 }
 
+/* ============ СПРАВОЧНИК ============ */
+let REF=null, refPromise=null, refWarned=false;
+const norm=s=>String(s??'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+const tokensOf=q=>norm(q).split(' ').filter(Boolean);
+function textMatch(hay,q){
+  const parts=tokensOf(q);
+  if(!parts.length) return true;
+  const n=norm(hay);
+  return parts.every(w=>n.includes(w));
+}
+function loadRef(){
+  if(REF) return Promise.resolve(REF);
+  if(!refPromise){
+    refPromise=fetch('foods.json')
+      .then(r=>{ if(!r.ok) throw new Error('foods '+r.status); return r.json(); })
+      .then(j=>{ REF=(j&&Array.isArray(j.foods))?j.foods:[]; return REF; })
+      .catch(e=>{
+        console.warn('ref',e); refPromise=null; REF=[];
+        if(!refWarned){ refWarned=true; toast('Справочник не загрузился'); }
+        return REF;
+      });
+  }
+  return refPromise;
+}
+function refRank(name,q){
+  const n=norm(name), parts=tokensOf(q), words=n.split(' ');
+  let s=0;
+  if(parts.length && n.startsWith(parts[0])) s+=4;
+  if(parts.length && parts.every(p=>words.some(w=>w.startsWith(p)))) s+=2;
+  return s;
+}
+function searchRef(q,cat,st){
+  if(!REF || norm(q).length<2) return [];
+  return REF.filter(f=>textMatch(f.name,q) && (!cat||f.category===cat) && (!st||f.state===st))
+    .sort((a,b)=>refRank(b.name,q)-refRank(a.name,q) || a.name.localeCompare(b.name,'ru'));
+}
+function catalogByRef(id){ return db.products.find(p=>p.sourceRef===id)||null; }
+function refById(id){ return (REF||[]).find(f=>f.id===id)||null; }
+function addRefProduct(ref){
+  const linked=catalogByRef(ref.id);
+  if(linked) return {product:linked,status:'linked'};
+  const same=db.products.find(p=>norm(p.name)===norm(ref.name));
+  if(same) return {product:same,status:'name'};
+  const obj={id:uid(),name:ref.name,brand:'',category:ref.category,state:ref.state,k:ref.k,p:ref.p,f:ref.f,c:ref.c,batches:[],activeBatchId:null,sourceRef:ref.id};
+  db.products.push(obj);
+  return {product:obj,status:'created'};
+}
+function refCard(f){
+  const linked=catalogByRef(f.id);
+  const nut=`${fmt(f.k)} ккал · Б ${fmt(f.p)} · Ж ${fmt(f.f)} · У ${fmt(f.c)} на 100 г`;
+  const addBtn=linked
+    ? `<button class="secondary" disabled>В каталоге</button>`
+    : `<button class="secondary" onclick="catalogAddRef('${f.id}')">В каталог</button>`;
+  const plus=linked
+    ? `<button class="secondary" title="Добавить в дневник" onclick="openAdd('Завтрак',null,'${linked.id}')">＋</button>`
+    : `<button class="secondary" title="Добавить в дневник" onclick="openAdd('Завтрак',null,'ref:${f.id}')">＋</button>`;
+  return `<div class="product"><div class="row"><div style="flex:1"><b>${esc(f.name)}</b> <span class="pill ref">из справочника</span><div class="small">${esc(f.category)} · ${esc(f.state)} · ${nut}</div></div><div class="actions">${addBtn}${plus}</div></div></div>`;
+}
+function catalogAddRef(id){
+  loadRef().then(()=>{
+    const ref=refById(id); if(!ref){ toast('Нет в справочнике'); return; }
+    const r=addRefProduct(ref);
+    if(r.status==='created'){ save(); toast('Добавлено в каталог'); }
+    else toast('Уже есть в каталоге');
+    renderCatalog();
+  });
+}
+
 /* ============ КАТАЛОГ ============ */
 function renderCatalog(){
-  const q=($('search').value||'').toLowerCase().trim();
+  const raw=$('search')?($('search').value||''):'';
+  const q=norm(raw);
   const cat=$('catFilter').value, st=$('stateFilter').value;
   const arr=db.products.filter(p=>{
-    const hay=((p.name||'')+' '+(p.brand||'')).toLowerCase();
-    return hay.includes(q) && (!cat||p.category===cat) && (!st||p.state===st);
+    const hay=norm((p.name||'')+' '+(p.brand||''));
+    const ok=!q || tokensOf(raw).every(w=>hay.includes(w));
+    return ok && (!cat||p.category===cat) && (!st||p.state===st);
   });
   $('products').innerHTML=arr.map(p=>{
     const b=activeBatch(p);
@@ -569,7 +644,21 @@ function renderCatalog(){
       <button class="secondary" onclick="editProduct('${p.id}')">Изм.</button>
       <button class="danger" onclick="delProduct('${p.id}')">×</button>
     </div></div></div>`;
-  }).join('')||'<div class="empty">Ничего не найдено</div>';
+  }).join('')||(q?'<div class="empty">В моём каталоге ничего не найдено</div>':'<div class="empty">Каталог пуст</div>');
+  const box=$('refProducts');
+  if(!box) return;
+  if(q.length<2){ box.innerHTML=''; return; }
+  box.innerHTML='<div class="small" style="margin-top:10px">Ищу в справочнике…</div>';
+  loadRef().then(()=>{
+    if(!$('search') || norm($('search').value||'')!==q || $('catFilter').value!==cat || $('stateFilter').value!==st) return;
+    const refs=searchRef(raw,cat,st).slice(0,40);
+    if(!refs.length){
+      box.innerHTML='';
+      if(!arr.length) $('products').innerHTML='<div class="empty">Ничего не найдено</div>';
+      return;
+    }
+    box.innerHTML=`<div class="refhead">Справочник</div>`+refs.map(refCard).join('');
+  });
 }
 
 /* ============ ПРОДУКТ: ФОРМА (с OCR) ============ */
@@ -842,9 +931,13 @@ function openBatch(productId, batchId=null){
 
 /* ============ ДОБАВЛЕНИЕ В ДНЕВНИК ============ */
 function openAdd(meal='Завтрак',entry=null,preselect=null){
-  const initId=entry?.productId||preselect||db.products[0]?.id||'';
+  const refPre=typeof preselect==='string' && preselect.startsWith('ref:')?preselect.slice(4):'';
+  const entryProduct=entry&&db.products.find(p=>p.id===entry.productId);
+  const snap=entry && !entryProduct && entry.k100!=null ? {name:entry.name,k:entry.k100,p:entry.p100,f:entry.f100,c:entry.c100,id:entry.refId||''} : null;
+  const initId=refPre||snap?'':(entry?.productId||preselect||db.products[0]?.id||'');
   const initDate=entry?.date||currentDay;
   const initCategory=db.products.find(x=>x.id===initId)?.category||'';
+  const initName=snap?snap.name:(db.products.find(p=>p.id===initId)?.name||'');
   $('dlgTitle').textContent=entry?'Изменить запись':'Добавить в дневник';
   $('dlgBody').innerHTML=`<form id="af">
     <label>Приём пищи</label>
@@ -852,7 +945,7 @@ function openAdd(meal='Завтрак',entry=null,preselect=null){
     <label>Категория продукта</label>
     <select id="aCategory"><option value="">Все категории</option>${CATS.map(x=>`<option ${initCategory===x?'selected':''}>${x}</option>`).join('')}</select>
     <label>Продукт</label>
-    <div class="searchbox"><input id="aSearch" placeholder="Поиск…" value="${esc(db.products.find(p=>p.id===initId)?.name||'')}" autocomplete="off"></div>
+    <div class="searchbox"><input id="aSearch" placeholder="Поиск: свои и справочник" value="${esc(initName)}" autocomplete="off"></div>
     <div class="prodlist" id="aList"></div>
     <select name="product" id="aProduct" class="hidden">${db.products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
     <div class="formgrid">
@@ -864,65 +957,118 @@ function openAdd(meal='Завтрак',entry=null,preselect=null){
       <div><label>Дата</label><input name="date" type="date" value="${initDate}" required></div>
     </div>
     <div class="small" id="preview" style="font-size:14px;margin:6px 0"></div>
+    <label class="checkrow" id="refSaveRow" hidden><input type="checkbox" id="refSave" checked><span>Добавить в мой каталог <span class="small">— потом можно вести партии</span></span></label>
     <button type="submit">Сохранить запись</button>
   </form>`;
 
   const sel=$('aProduct'), categorySelect=$('aCategory'), searchInput=$('aSearch'), listEl=$('aList');
+  let mode=snap?'snap':(refPre?'ref':'prod');
+  let currentRef=refPre||'';
   sel.value=initId;
 
   function drawList(){
-    const q=searchInput.value.toLowerCase().trim();
+    const q=searchInput.value;
     const cat=categorySelect.value;
-    const arr=db.products.filter(p=>(!cat||p.category===cat)&&((p.name||'')+' '+(p.brand||'')).toLowerCase().includes(q));
-    if(!arr.length){ listEl.innerHTML='<div class="small" style="padding:10px">Ничего не найдено</div>'; return; }
-    listEl.innerHTML=arr.slice(0,30).map(p=>{
+    const mine=db.products.filter(p=>(!cat||p.category===cat)&&textMatch((p.name||'')+' '+(p.brand||''), q));
+    const refs=searchRef(q, cat, '').slice(0,30);
+    const mineHtml=mine.slice(0,30).map(p=>{
       const b=activeBatch(p);
       const nut=b?`${fmt(b.k)} ккал/100г (партия)`:`${fmt(p.k)} ккал/100г`;
-      return `<div data-id="${p.id}" class="${p.id===sel.value?'sel':''}">${esc(p.name)}${p.brand?' · '+esc(p.brand):''} <span class="small">(${nut})</span></div>`;
+      return `<div data-kind="prod" data-id="${p.id}" class="${mode==='prod'&&p.id===sel.value?'sel':''}">${esc(p.name)}${p.brand?' · '+esc(p.brand):''} <span class="small">(${nut})</span></div>`;
     }).join('');
+    const refHtml=refs.length?`<div class="refhead" style="padding:8px 11px 2px">Справочник</div>`+refs.map(f=>`<div data-kind="ref" data-id="${f.id}" class="${mode==='ref'&&f.id===currentRef?'sel':''}">${esc(f.name)} <span class="pill ref">из справочника</span> <span class="small">(${fmt(f.k)} ккал/100г)</span></div>`).join(''):'';
+    if(!mineHtml && !refHtml){
+      listEl.innerHTML='<div class="small" style="padding:10px">'+(norm(q).length>=2&&!REF?'Ищу в справочнике…':'Ничего не найдено')+'</div>';
+      return;
+    }
+    listEl.innerHTML=(mineHtml||'<div class="small" style="padding:10px">В моём каталоге ничего не найдено</div>')+refHtml;
+  }
+  function chosenNutrition(){
+    if(mode==='prod'){
+      const p=db.products.find(x=>x.id===sel.value);
+      return p?{name:p.name,en:effectiveNutrition(p),product:p,ref:null}:null;
+    }
+    if(mode==='ref'){
+      const ref=refById(currentRef);
+      if(!ref) return null;
+      const linked=catalogByRef(ref.id);
+      if(linked) return {name:linked.name,en:effectiveNutrition(linked),product:linked,ref};
+      return {name:ref.name,en:{k:ref.k,p:ref.p,f:ref.f,c:ref.c,fromBatch:false,batch:null},product:null,ref};
+    }
+    if(mode==='snap' && snap) return {name:snap.name,en:{k:snap.k,p:snap.p,f:snap.f,c:snap.c,fromBatch:false,batch:null},product:null,ref:null};
+    return null;
   }
   function preview(){
-    const p=db.products.find(x=>x.id===sel.value);
+    const row=$('refSaveRow');
+    const ch=chosenNutrition();
     const g=num(document.querySelector('#af [name=grams]').value);
-    if(!p){ $('preview').textContent=''; return; }
-    const en=effectiveNutrition(p);
-    const f=g/100;
+    if(!ch){ $('preview').textContent=''; if(row) row.hidden=true; return; }
+    const en=ch.en, f=g/100;
     const tail=en.fromBatch?` <span class="small">(по партии от ${esc(en.batch.date)})</span>`:'';
-    $('preview').innerHTML=`${fmt(en.k*f)} ккал · Б ${fmt(en.p*f)} · Ж ${fmt(en.f*f)} · У ${fmt(en.c*f)} на порцию${tail}`;
+    const mark=mode==='ref'&&!ch.product?' <span class="pill ref">из справочника</span>':'';
+    $('preview').innerHTML=`${fmt(en.k*f)} ккал · Б ${fmt(en.p*f)} · Ж ${fmt(en.f*f)} · У ${fmt(en.c*f)} на порцию${tail}${mark}`;
+    if(row) row.hidden=!(mode==='ref' && ch.ref && !ch.product);
   }
-  searchInput.oninput=drawList;
-  categorySelect.onchange=()=>{ const p=db.products.find(x=>x.id===sel.value); if(p&&categorySelect.value&&p.category!==categorySelect.value){ sel.value=''; searchInput.value=''; } drawList(); preview(); };
+  searchInput.oninput=()=>{ if(mode==='snap') mode='prod'; drawList(); };
+  categorySelect.onchange=()=>{
+    const ch=chosenNutrition();
+    if(ch && categorySelect.value && ((mode==='prod' && db.products.find(x=>x.id===sel.value)?.category!==categorySelect.value) || (mode==='ref' && ch.ref && ch.ref.category!==categorySelect.value))){
+      mode='prod'; sel.value=''; currentRef=''; searchInput.value='';
+    }
+    drawList(); preview();
+  };
   listEl.onclick=e=>{
     const it=e.target.closest('[data-id]'); if(!it) return;
-    sel.value=it.dataset.id; searchInput.value=db.products.find(p=>p.id===it.dataset.id)?.name||'';
+    if(it.dataset.kind==='ref'){
+      mode='ref'; currentRef=it.dataset.id; sel.value='';
+      searchInput.value=refById(currentRef)?.name||'';
+    }else{
+      mode='prod'; currentRef=''; sel.value=it.dataset.id;
+      searchInput.value=db.products.find(p=>p.id===it.dataset.id)?.name||'';
+    }
     drawList(); preview();
   };
   document.querySelector('#af [name=grams]').oninput=preview;
   drawList(); preview();
+  if(norm(searchInput.value).length>=2 || refPre){
+    loadRef().then(()=>{
+      if(!$('af')) return;
+      if(refPre && refById(refPre)){ mode='ref'; currentRef=refPre; searchInput.value=refById(refPre).name; }
+      drawList(); preview();
+    });
+  }
 
   $('af').onsubmit=e=>{
     e.preventDefault();
     const d=Object.fromEntries(new FormData(e.target));
-    const p=db.products.find(x=>x.id===sel.value); if(!p){ toast('Выберите продукт'); return; }
-    const g=num(d.grams), f=g/100;
-    const en=effectiveNutrition(p);
-    const obj={
-      id:entry?.id||uid(),
-      profileId:db.activeProfile,
-      productId:p.id,
-      name:p.name,
-      meal:d.meal,
-      date:d.date,
-      grams:g,
-      kcal:en.k*f, p:en.p*f, f:en.f*f, c:en.c*f,
-      fromBatch:en.fromBatch,
-      batchId:en.batch?.id||null,
-      batchDate:en.batch?.date||null
-    };
+    const g=num(d.grams), factor=g/100;
+    let obj;
+    if(mode==='ref'){
+      const ref=refById(currentRef); if(!ref){ toast('Выберите продукт'); return; }
+      let product=catalogByRef(ref.id);
+      if(!product && $('refSave') && $('refSave').checked){
+        const added=addRefProduct(ref);
+        if(added.status==='created') product=added.product;
+        else if(added.status==='name') toast('В каталоге уже есть «'+added.product.name+'». В дневник записан справочник.');
+      }
+      if(product){
+        const en=effectiveNutrition(product);
+        obj={id:entry?.id||uid(),profileId:db.activeProfile,productId:product.id,name:product.name,meal:d.meal,date:d.date,grams:g,kcal:en.k*factor,p:en.p*factor,f:en.f*factor,c:en.c*factor,fromBatch:en.fromBatch,batchId:en.batch?.id||null,batchDate:en.batch?.date||null};
+      }else{
+        obj={id:entry?.id||uid(),profileId:db.activeProfile,productId:null,refId:ref.id,name:ref.name,meal:d.meal,date:d.date,grams:g,kcal:ref.k*factor,p:ref.p*factor,f:ref.f*factor,c:ref.c*factor,k100:ref.k,p100:ref.p,f100:ref.f,c100:ref.c,fromBatch:false,batchId:null,batchDate:null};
+      }
+    }else if(mode==='snap' && snap){
+      obj={id:entry.id,profileId:entry.profileId||db.activeProfile,productId:null,refId:entry.refId||null,name:snap.name,meal:d.meal,date:d.date,grams:g,kcal:snap.k*factor,p:snap.p*factor,f:snap.f*factor,c:snap.c*factor,k100:snap.k,p100:snap.p,f100:snap.f,c100:snap.c,fromBatch:false,batchId:null,batchDate:null};
+    }else{
+      const p=db.products.find(x=>x.id===sel.value); if(!p){ toast('Выберите продукт'); return; }
+      const en=effectiveNutrition(p);
+      obj={id:entry?.id||uid(),profileId:db.activeProfile,productId:p.id,name:p.name,meal:d.meal,date:d.date,grams:g,kcal:en.k*factor,p:en.p*factor,f:en.f*factor,c:en.c*factor,fromBatch:en.fromBatch,batchId:en.batch?.id||null,batchDate:en.batch?.date||null};
+    }
     if(entry) db.diary=db.diary.map(x=>x.id===entry.id?obj:x);
     else db.diary.push(obj);
     save(); $('dlg').close();
     if(d.date===currentDay) renderHome();
+    renderCatalog();
     toast('Запись сохранена');
   };
   $('dlg').showModal();
@@ -1141,6 +1287,7 @@ fillGoals();
 renderCatalog();
 renderProfileList();
 scheduleSync(100);
+setTimeout(()=>loadRef(), 500);
 </script>
 </body>
 </html>
