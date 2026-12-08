@@ -4,7 +4,10 @@ import { mergeByStamp, mergeUser, mergeWater } from '../src/merge.js';
 import { computeNorm, mifflinBmr } from '../src/norms.js';
 import { readFileSync } from 'node:fs';
 import { handleBarcode } from '../src/barcode.js';
-import { applyReference, foodsFromAi, matchReferenceFood, parseFoodResponse } from '../src/recognize.js';
+import {
+  applyReference, collapseFoodItems, FALLBACK_VISION_MODEL, foodsFromAi, matchReferenceFood,
+  MAX_PLATE_ITEMS, mergeFoodGrams, parseFoodResponse, recognizeImage, VISION_MODEL, visionMessages,
+} from '../src/recognize.js';
 import { handleSync } from '../src/sync.js';
 import { handleRecognize } from '../src/index.js';
 import { createMemoryDb } from './memory-db.js';
@@ -299,6 +302,172 @@ test('ошибка 5016 на agree считается согласием, зат
   const body = await res.json();
   assert.equal(body.items[0].name, 'тофу');
   assert.deepEqual(calls, ['vision', 'agree', 'vision']);
+});
+
+function food(name, grams, extra = {}) {
+  return { name, grams, k: 100, p: 5, f: 2, c: 10, ...extra };
+}
+
+test('петля одного продукта схлопывается и не раздувает граммы', () => {
+  const loop = Array.from({ length: 14 }, () => food('капуста', 170, { k: 23, p: 1.3, f: 0.1, c: 5.5 }));
+  const items = parseFoodResponse(JSON.stringify({ items: loop }));
+  assert.equal(items.length, 1);
+  assert.equal(items[0].name, 'капуста');
+  assert.equal(items[0].grams, 170);
+  assert.equal(items[0].k, 23);
+  assert.equal(mergeFoodGrams(loop.map((it) => it.grams)), 170);
+  assert.equal(mergeFoodGrams([168, 170, 171, 169, 170, 172]), 170);
+});
+
+test('разные куски одного продукта складываются, потолок не даёт килограммов', () => {
+  const tomatoes = parseFoodResponse(JSON.stringify({
+    items: [food('помидор', 80), food('помидоры', 150)],
+  }));
+  assert.equal(tomatoes.length, 1);
+  assert.equal(tomatoes[0].grams, 230);
+  assert.equal(mergeFoodGrams([900, 800]), 1200);
+});
+
+test('третья копия того же веса обрывает хвост, разные куски и один повтор — нет', () => {
+  const stopped = parseFoodResponse(JSON.stringify({
+    items: [
+      food('рис', 150),
+      food('капуста', 170),
+      food('капуста', 170),
+      food('капуста', 170),
+      food('морковь', 50),
+    ],
+  }));
+  assert.deepEqual(stopped.map((it) => it.name), ['рис', 'капуста']);
+  assert.equal(stopped[1].grams, 170);
+
+  const pieces = parseFoodResponse(JSON.stringify({
+    items: [food('помидор', 40), food('помидор', 80), food('помидор', 120), food('рис', 150)],
+  }));
+  assert.deepEqual(pieces.map((it) => it.name), ['помидор', 'рис']);
+  assert.equal(pieces[0].grams, 240);
+
+  const stutter = parseFoodResponse(JSON.stringify({
+    items: [food('рис', 150), food('капуста', 170), food('капуста', 170), food('морковь', 50)],
+  }));
+  assert.deepEqual(stutter.map((it) => it.name), ['рис', 'капуста', 'морковь']);
+  assert.equal(stutter[1].grams, 170);
+});
+
+test('похожие имена и один справочный продукт схлопываются, разные — нет', () => {
+  const near = parseFoodResponse(JSON.stringify({
+    items: [food('капуста', 170), food('Капуста варёная', 170)],
+  }));
+  assert.equal(near.length, 1);
+  assert.equal(near[0].grams, 170);
+
+  const distinct = parseFoodResponse(JSON.stringify({
+    items: [food('капуста', 170), food('капуста белокочанная', 100), food('салат', 80), food('салат оливье', 150)],
+  }));
+  assert.deepEqual(distinct.map((it) => it.name), ['капуста', 'капуста белокочанная', 'салат', 'салат оливье']);
+
+  const sameRef = collapseFoodItems([
+    food('капуста', 170, { fromRef: true, refName: 'Капуста варёная', k: 23, p: 1.3, f: 0.1, c: 5.5 }),
+    food('белокочанная', 90, { fromRef: true, refName: 'Капуста варёная', k: 23, p: 1.3, f: 0.1, c: 5.5 }),
+  ]);
+  assert.equal(sameRef.length, 1);
+  assert.equal(sameRef[0].grams, 260);
+  assert.equal(sameRef[0].refName, 'Капуста варёная');
+  assert.equal(sameRef[0].k, 23);
+});
+
+test('в списке не больше десяти разных продуктов', () => {
+  const many = Array.from({ length: 12 }, (_, i) => food(`продукт${String(i + 1).padStart(2, '0')}`, 40 + i));
+  const items = parseFoodResponse(JSON.stringify({ items: many }));
+  assert.equal(MAX_PLATE_ITEMS, 10);
+  assert.equal(items.length, 10);
+  assert.equal(items[0].name, 'продукт01');
+  assert.equal(items[9].name, 'продукт10');
+});
+
+test('оборванный JSON петли всё равно даёт одну капусту', () => {
+  const chunk = '{"name":"капуста","grams":170,"k":23,"p":1.3,"f":0.1,"c":5.5}';
+  const text = `{"items":[${[chunk, chunk, chunk, chunk].join(',')},{"name":"капуста","grams":170,"k":23`;
+  const items = parseFoodResponse(text);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].name, 'капуста');
+  assert.equal(items[0].grams, 170);
+});
+
+test('промпт запрещает повтор, а запрос ограничен по токенам', () => {
+  const text = visionMessages().map((message) => message.content).join('\n');
+  assert.match(text, /один раз/);
+  assert.match(text, /не повторяй/i);
+});
+
+test('зацикленная капуста не подменяется единственным другим блюдом и берёт КБЖУ справочника', async () => {
+  const calls = [];
+  const foods = [{ name: 'Капуста варёная', state: 'Готовый', k: 23, p: 1.3, f: 0.1, c: 5.5 }];
+  const out = await recognizeImage(async (model, payload) => {
+    calls.push({ model, maxTokens: payload.max_tokens, guided: Boolean(payload.guided_json), image: Boolean(payload.image) });
+    if (model === VISION_MODEL) {
+      return { items: Array.from({ length: 14 }, () => ({ name: 'капуста', grams: 170, k: 99, p: 9, f: 9, c: 9 })) };
+    }
+    return { items: [{ name: 'салат', grams: 500, k: 80, p: 2, f: 4, c: 8 }] };
+  }, 'data:image/jpeg;base64,aaaa', foods);
+  assert.equal(out.items.length, 1);
+  assert.equal(out.items[0].name, 'капуста');
+  assert.equal(out.items[0].grams, 170);
+  assert.equal(out.items[0].k, 23);
+  assert.equal(out.items[0].p, 1.3);
+  assert.equal(out.items[0].f, 0.1);
+  assert.equal(out.items[0].c, 5.5);
+  assert.equal(out.items[0].fromRef, true);
+  assert.equal(out.items[0].refName, 'Капуста варёная');
+  assert.equal(out.model, VISION_MODEL);
+  assert.match(out.warning, /повтор/i);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].model, VISION_MODEL);
+  assert.equal(calls[0].guided, true);
+  assert.equal(calls[1].model, FALLBACK_VISION_MODEL);
+  assert.equal(calls[1].image, true);
+  assert.ok(calls[0].maxTokens <= 700 && calls[0].maxTokens >= 400);
+  assert.equal(calls[1].maxTokens, calls[0].maxTokens);
+});
+
+test('если запасная модель видит больше продуктов, берётся она, а обычная тарелка не повторяет запрос', async () => {
+  const loopCalls = [];
+  const recovered = await recognizeImage(async (model) => {
+    loopCalls.push(model);
+    if (model === VISION_MODEL) {
+      return { items: Array.from({ length: 8 }, () => food('капуста', 170, { k: 23, p: 1.3, f: 0.1, c: 5.5 })) };
+    }
+    return {
+      items: [
+        food('капуста', 170, { k: 23, p: 1.3, f: 0.1, c: 5.5 }),
+        food('морковь', 40, { k: 35, p: 0.8, f: 0.1, c: 7 }),
+        food('рис', 150, { k: 130, p: 2.5, f: 0.3, c: 28 }),
+      ],
+    };
+  }, 'data:image/jpeg;base64,aaaa', []);
+  assert.deepEqual(recovered.items.map((it) => it.name), ['капуста', 'морковь', 'рис']);
+  assert.equal(recovered.items[0].grams, 170);
+  assert.equal(recovered.model, FALLBACK_VISION_MODEL);
+  assert.equal(recovered.warning, '');
+  assert.deepEqual(loopCalls, [VISION_MODEL, FALLBACK_VISION_MODEL]);
+
+  let plainCalls = 0;
+  const plain = await recognizeImage(async () => {
+    plainCalls += 1;
+    return { items: [food('тофу', 80), food('кукуруза', 60)] };
+  }, 'data:image/jpeg;base64,aaaa', []);
+  assert.equal(plainCalls, 1);
+  assert.deepEqual(plain.items.map((it) => it.name), ['тофу', 'кукуруза']);
+  assert.equal(plain.warning, '');
+
+  let emptyCalls = 0;
+  const empty = await recognizeImage(async () => {
+    emptyCalls += 1;
+    return { items: [] };
+  }, 'data:image/jpeg;base64,aaaa', []);
+  assert.equal(emptyCalls, 1);
+  assert.equal(empty.items.length, 0);
+  assert.match(empty.warning, /Не удалось разобрать/);
 });
 
 test('справочник подставляет КБЖУ и не путает салат с готовым блюдом', () => {
