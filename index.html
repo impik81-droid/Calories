@@ -284,6 +284,19 @@ dialog .row{margin-bottom:6px}
 .bars .col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
 .bars .col .stem{flex:1;width:100%;display:flex;align-items:flex-end}
 .bars .col i{display:block;width:100%;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,var(--accent),var(--accent-dark));min-height:4px}
+.bars .col i.ok{background:linear-gradient(180deg,#34D399,#0F9486)}
+.bars .col i.over{background:linear-gradient(180deg,#FB7185,var(--over))}
+.bars .col i.zero{background:var(--track)}
+.quick-row,.meal-tools,.statmodes{display:flex;gap:8px}
+.quick-row{margin:0 0 12px}
+.quick-row button,.meal-tools button{flex:1}
+.meal-tools{padding:0 2px 10px}
+.meal-tools button{padding:8px 10px;font-size:13px}
+.statmodes{margin-bottom:8px;flex-wrap:wrap}
+.statmodes button,.daynav button{padding:8px 12px}
+.photo-item{padding:8px 0;border-top:1px solid var(--line)}
+.checkline{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px;color:var(--muted);font-weight:650}
+.checkline input{width:auto;margin:0}
 .bars .num{font-size:10px;color:var(--muted);font-weight:700}
 hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -319,6 +332,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <button type="button" data-tab="backup">Данные</button>
 </div>
 <section id="home">
+<input id="plateFile" type="file" accept="image/*" hidden>
 <div id="homeBody"></div>
 </section>
 <section id="catalog" hidden>
@@ -371,6 +385,19 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <div class="card">
 <h2>Цели профиля</h2>
 <p class="small">Калорийность считается по формуле: белки × 4 + углеводы × 4 + жиры × 9.</p>
+<h3>Рассчитать норму</h3>
+<p class="small">Mifflin–St Jeor, затем белок в граммах на килограмм. Кнопка заполняет цели, их можно поправить и сохранить.</p>
+<div class="formgrid">
+<div><label>Пол</label><select id="nSex"><option value="">Выберите</option><option value="f">Женщина</option><option value="m">Мужчина</option></select></div>
+<div><label>Возраст</label><input id="nAge" type="number" min="14" max="90" inputmode="numeric"></div>
+<div><label>Рост, см</label><input id="nHeight" type="number" min="120" max="230" inputmode="decimal"></div>
+<div><label>Вес, кг</label><input id="nWeight" type="number" min="35" max="250" step="0.1" inputmode="decimal"></div>
+<div class="wide"><label>Активность</label><select id="nAct"><option value="">Выберите</option><option value="1.2">Минимальная, без тренировок</option><option value="1.375">Лёгкая, 1–3 тренировки в неделю</option><option value="1.55">Средняя, 3–5 тренировок</option><option value="1.725">Высокая, 6–7 тренировок</option><option value="1.9">Очень высокая или физическая работа</option></select></div>
+<div><label>Цель</label><select id="nGoal" onchange="syncPaceField()"><option value="lose">Похудеть</option><option value="keep">Держать</option><option value="gain">Набрать</option></select></div>
+<div id="nPaceWrap"><label>Темп, кг в неделю</label><input id="nPace" type="number" min="0.1" max="1" step="0.05" value="0.5"></div>
+</div>
+<button type="button" onclick="calcNorm()">Рассчитать</button>
+<p class="small" id="normNote"></p>
 <div class="formgrid">
 <div><label>Белки, г</label><input id="gP" type="number" min="0" inputmode="decimal"></div>
 <div><label>Жиры, г</label><input id="gF" type="number" min="0" inputmode="decimal"></div>
@@ -387,7 +414,9 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <section id="stats" hidden>
 <div class="screen-head"><h1>Статистика</h1><div class="actions"><button type="button" class="secondary" onclick="renderStats()">Обновить</button></div></div>
 <div class="card">
-<div class="row"><div><b>Последние 7 дней</b><div class="small" id="statsRange"></div></div><span class="pill" id="statsProfile"></span></div>
+<div class="statmodes" id="statsModes"></div>
+<div class="quick-row" id="statsNav"></div>
+<div class="row"><div><b id="statsTitle">Последние 7 дней</b><div class="small" id="statsRange"></div></div><span class="pill" id="statsProfile"></span></div>
 <div class="grid" id="statsTotals"></div>
 <div id="statsChart"></div>
 </div>
@@ -401,6 +430,13 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <section id="backup" hidden>
 <div class="card">
 <h2>Резервная копия</h2>
+<h3>Ключ семьи</h3>
+<p class="small">Один пароль на оба телефона. Он хранится только на устройстве. Без сети дневник остаётся на телефоне.</p>
+<p class="small" id="keyInfo"></p>
+<div class="actions" style="margin-bottom:12px">
+<button type="button" class="secondary" onclick="openFamilyKey()">Ключ семьи</button>
+<button type="button" class="secondary" onclick="syncNow()">Синхронизировать</button>
+</div>
 <p class="small">Сохраняет профили, каталог, партии, цели и дневник в JSON. Данные синхронизируются с облаком и хранятся в браузере на этом устройстве. Импорт не удаляет продукты, которых нет в файле.</p>
 <div class="actions">
 <button type="button" onclick="exportData()">Экспорт JSON</button>
@@ -432,6 +468,16 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <div class="row"><h2 id="dlgTitle">Добавить</h2><button type="button" class="icon-round" onclick="document.getElementById('dlg').close()" aria-label="Закрыть">✕</button></div>
 <div id="dlgBody"></div>
 </dialog>
+<dialog id="keyDlg">
+<div class="row"><h2>Ключ семьи</h2><button type="button" class="icon-round" onclick="document.getElementById('keyDlg').close()" aria-label="Закрыть">✕</button></div>
+<p class="small">Введите общий пароль один раз. Тот же пароль задаётся в секрете Worker FAMILY_KEY. Без ключа дневник работает на этом телефоне.</p>
+<form id="keyForm">
+<label>Ключ семьи</label>
+<input id="keyInput" type="password" autocomplete="current-password" required>
+<button type="submit">Сохранить</button>
+</form>
+<div class="ocr-status" id="keyStatus"></div>
+</dialog>
 <dialog id="calDlg">
 <div class="row"><h2>Календарь</h2><button type="button" class="icon-round" onclick="document.getElementById('calDlg').close()" aria-label="Закрыть">✕</button></div>
 <div id="calBody"></div>
@@ -460,7 +506,12 @@ const defaults={
   ],
   diary:[],
   tomb:[],
+  diaryTomb:[],
+  dishTomb:[],
+  profileTomb:[],
+  weightTomb:[],
   userU:0,
+  waterU:{},
   water:{u1:{},u2:{}},
   weight:{u1:[],u2:[]},
   settings:{theme:'light',collapsed:{},lastDate:null}
@@ -477,12 +528,156 @@ function plural(n,one,few,many){ const n10=n%10,n100=n%100; if(n10===1&&n100!==1
 const kcal=g=>g.p*4+g.c*4+g.f*9;
 const isoDate=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>isoDate(new Date());
+const shiftIso=(iso,n)=>{ const d=new Date(iso+'T00:00:00'); d.setDate(d.getDate()+n); return isoDate(d); };
+function pushTomb(key,id){
+  if(!id) return;
+  if(!Array.isArray(db[key])) db[key]=[];
+  db[key].push({id,u:Date.now()});
+  if(db[key].length>5000) db[key]=db[key].slice(-5000);
+}
+function showDlg(){ const d=$('dlg'); if(d && !d.open) d.showModal(); }
+function clamp(n, min, max, fallback){ const x=Number(n); if(!Number.isFinite(x)) return fallback; return Math.min(max, Math.max(min, x)); }
+function mifflinBmr({sex,weight,height,age}){ const base=10*weight+6.25*height-5*age; return sex==='m'?base+5:base-161; }
+function computeNorm(input){
+  const src=input&&typeof input==='object'?input:{};
+  const sex=src.sex==='m'?'m':src.sex==='f'?'f':'';
+  const age=Number(src.age), height=Number(src.height), weight=Number(src.weight), activity=Number(src.activity);
+  const goal=src.goal==='gain'||src.goal==='keep'?src.goal:src.goal==='lose'?'lose':'';
+  if(sex!=='m'&&sex!=='f') return {error:'sex'};
+  if(!(age>=14&&age<=90)) return {error:'age'};
+  if(!(height>=120&&height<=230)) return {error:'height'};
+  if(!(weight>=35&&weight<=250)) return {error:'weight'};
+  if(!(activity>=1.1&&activity<=2.2)) return {error:'activity'};
+  if(!goal) return {error:'goal'};
+  let pace=0;
+  if(goal==='lose') pace=clamp(src.pace,0.1,1,0.5);
+  else if(goal==='gain') pace=clamp(src.pace,0.1,0.75,0.25);
+  const bmr=mifflinBmr({sex,weight,height,age});
+  const tdee=bmr*activity;
+  const delta=pace*7700/7;
+  let target=goal==='lose'?tdee-delta:goal==='gain'?tdee+delta:tdee;
+  const floor=Math.max(sex==='m'?1500:1200, Math.round(bmr));
+  let limited=false;
+  if(goal==='lose'&&target<floor){ target=floor; limited=true; }
+  target=Math.round(target);
+  const proteinPer=goal==='lose'?2:goal==='gain'?1.8:1.6;
+  let p=Math.round(proteinPer*weight), f=Math.round(0.9*weight), c=Math.round((target-p*4-f*9)/4);
+  if(c<50){ f=Math.round(0.6*weight); c=Math.round((target-p*4-f*9)/4); }
+  if(c<20){
+    f=Math.round(0.6*weight);
+    const room=target-20*4-f*9, minP=Math.round(1.2*weight);
+    p=Math.max(minP, Math.min(p, Math.floor(Math.max(0,room)/4)));
+    c=Math.round((target-p*4-f*9)/4);
+    if(c<0) c=0;
+  }
+  let drift=target-(p*4+c*4+f*9);
+  while(drift>=4&&c<900){ c+=1; drift-=4; }
+  while(drift<=-4&&c>0){ c-=1; drift+=4; }
+  return {p,f,c,kcal:p*4+c*4+f*9,bmr:Math.round(bmr),tdee:Math.round(tdee),target,limited,pace,proteinPer,goal,sex,age,height,weight,activity};
+}
+const MAX_ITEMS=20000, MAX_TOMBS=5000;
+function rawNum(v){ const n=Number(v); return Number.isFinite(n)?n:0; }
+function cleanId(id){ return typeof id==='string'&&id.length>0&&id.length<=80?id:''; }
+function mergeByStamp(serverItems, clientItems, serverTombs, clientTombs){
+  const items=new Map(), tombs=new Map();
+  const addItem=it=>{ if(!it||typeof it!=='object') return; const id=cleanId(it.id); if(!id) return; const prev=items.get(id); if(!prev||rawNum(it.u)>rawNum(prev.u)) items.set(id,it); };
+  const addTomb=t=>{ if(!t||typeof t!=='object') return; const id=cleanId(t.id); if(!id) return; const u=rawNum(t.u); if(u>(tombs.get(id)||0)) tombs.set(id,u); };
+  (Array.isArray(serverItems)?serverItems:[]).slice(0,MAX_ITEMS).forEach(addItem);
+  (Array.isArray(clientItems)?clientItems:[]).slice(0,MAX_ITEMS).forEach(addItem);
+  (Array.isArray(serverTombs)?serverTombs:[]).slice(0,MAX_TOMBS).forEach(addTomb);
+  (Array.isArray(clientTombs)?clientTombs:[]).slice(0,MAX_TOMBS).forEach(addTomb);
+  for(const [id,u] of tombs){ const it=items.get(id); if(!it) continue; if(rawNum(it.u)<=u) items.delete(id); else tombs.delete(id); }
+  return {items:[...items.values()], tombs:[...tombs.entries()].map(([id,u])=>({id,u})).sort((a,b)=>b.u-a.u).slice(0,MAX_TOMBS)};
+}
+function mergeWater(serverWater, serverU, clientWater, clientU){
+  const water={}, waterU={}, pids=new Set();
+  for(const src of [serverWater, clientWater, serverU, clientU]){
+    if(src&&typeof src==='object'&&!Array.isArray(src)) for(const pid of Object.keys(src)) if(cleanId(pid)) pids.add(pid);
+  }
+  for(const pid of pids){
+    const dates=new Set([...Object.keys((serverWater&&serverWater[pid])||{}), ...Object.keys((clientWater&&clientWater[pid])||{})]);
+    const day={}, dayU={};
+    for(const date of dates){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      const su=rawNum(serverU&&serverU[pid]&&serverU[pid][date]), cu=rawNum(clientU&&clientU[pid]&&clientU[pid][date]);
+      const sv=rawNum(serverWater&&serverWater[pid]&&serverWater[pid][date]), cv=rawNum(clientWater&&clientWater[pid]&&clientWater[pid][date]);
+      let value, u;
+      if(cu>su){ value=cv; u=cu; } else if(su>cu){ value=sv; u=su; } else { value=Math.max(sv,cv); u=su||cu; }
+      if(value>0||u>0){ day[date]=Math.max(0,value); if(u) dayU[date]=u; }
+    }
+    if(Object.keys(day).length) water[pid]=day;
+    if(Object.keys(dayU).length) waterU[pid]=dayU;
+  }
+  return {water, waterU};
+}
+function flatWeight(weight){
+  const out=[];
+  if(!weight||typeof weight!=='object'||Array.isArray(weight)) return out;
+  for(const [pid,arr] of Object.entries(weight)){
+    if(!cleanId(pid)||!Array.isArray(arr)) continue;
+    for(const item of arr) if(item&&typeof item==='object'&&cleanId(item.id)) out.push({...item, profileId:cleanId(item.profileId)||pid});
+  }
+  return out;
+}
+function groupWeight(items){
+  const weight={};
+  for(const item of items){ const pid=cleanId(item.profileId)||'u1'; if(!weight[pid]) weight[pid]=[]; weight[pid].push(item); }
+  return weight;
+}
+function asObject(v){ return v&&typeof v==='object'&&!Array.isArray(v)?v:{}; }
+function mergeUser(server, client){
+  const s=asObject(server), c=asObject(client);
+  const profiles=mergeByStamp(s.profiles, c.profiles, s.profileTomb, c.profileTomb);
+  if(!profiles.items.length){
+    const fallback=(Array.isArray(c.profiles)&&c.profiles[0])||(Array.isArray(s.profiles)&&s.profiles[0]);
+    if(fallback&&cleanId(fallback.id)) profiles.items=[fallback];
+  }
+  const diary=mergeByStamp(s.diary, c.diary, s.diaryTomb, c.diaryTomb);
+  const dishes=mergeByStamp(s.dishes, c.dishes, s.dishTomb, c.dishTomb);
+  const weight=mergeByStamp(flatWeight(s.weight), flatWeight(c.weight), s.weightTomb, c.weightTomb);
+  const water=mergeWater(s.water, s.waterU, c.water, c.waterU);
+  const profileIds=new Set(profiles.items.map(p=>p.id));
+  return {
+    profiles:profiles.items,
+    diary:diary.items.filter(d=>!d.profileId||profileIds.has(d.profileId)),
+    dishes:dishes.items,
+    water:water.water, waterU:water.waterU,
+    weight:groupWeight(weight.items.filter(w=>!w.profileId||profileIds.has(w.profileId))),
+    diaryTomb:diary.tombs, dishTomb:dishes.tombs, profileTomb:profiles.tombs, weightTomb:weight.tombs
+  };
+}
 
-let db=load();
-db.tomb=Array.isArray(db.tomb)?db.tomb:[]; db.userU=db.userU||0;
-db.settings=db.settings||{};
-if(db.settings.ui!=='yazio'){ db.settings.theme='light'; db.settings.ui='yazio'; }
+let db=finishLoad(load());
 let currentDay=db.settings.lastDate||today();
+let statsMode='roll', statsAnchor=today(), syncGen=0, plateMeal='';
+function finishLoad(m){
+  m.tomb=Array.isArray(m.tomb)?m.tomb:[];
+  m.userU=m.userU||0;
+  m.settings=m.settings||{};
+  if(m.settings.ui!=='yazio'){ m.settings.theme='light'; m.settings.ui='yazio'; }
+  m.diaryTomb=Array.isArray(m.diaryTomb)?m.diaryTomb:[];
+  m.dishTomb=Array.isArray(m.dishTomb)?m.dishTomb:[];
+  m.profileTomb=Array.isArray(m.profileTomb)?m.profileTomb:[];
+  m.weightTomb=Array.isArray(m.weightTomb)?m.weightTomb:[];
+  m.water=(m.water&&typeof m.water==='object'&&!Array.isArray(m.water))?m.water:{};
+  m.waterU=(m.waterU&&typeof m.waterU==='object'&&!Array.isArray(m.waterU))?m.waterU:{};
+  m.weight=(m.weight&&typeof m.weight==='object'&&!Array.isArray(m.weight))?m.weight:{};
+  m.dishes=Array.isArray(m.dishes)?m.dishes:[];
+  const base=m.userU||1;
+  const stamp=it=>{ if(it&&typeof it==='object'&&it.id&&!(Number(it.u)>0)) it.u=base; };
+  (m.profiles||[]).forEach(p=>{
+    stamp(p);
+    if(!m.water[p.id]||typeof m.water[p.id]!=='object') m.water[p.id]={};
+    if(!Array.isArray(m.weight[p.id])) m.weight[p.id]=[];
+  });
+  (m.diary||[]).forEach(stamp);
+  (m.dishes||[]).forEach(stamp);
+  Object.entries(m.weight).forEach(([pid,arr])=>{
+    if(!Array.isArray(arr)){ m.weight[pid]=[]; return; }
+    arr.forEach(it=>{ if(it&&typeof it==='object'){ if(!it.profileId) it.profileId=pid; stamp(it); } });
+  });
+  return m;
+}
 
 function load(){
   try{
@@ -537,19 +732,24 @@ function persist(){
   try{ localStorage.setItem(KEY,JSON.stringify(db)); }
   catch(e){ toast('Хранилище переполнено'); console.error(e); }
 }
-function save(){ stampProducts(); stampUser(); persist(); scheduleSync(); }
+function save(){ stampProducts(); stampUser(); persist(); syncGen++; scheduleSync(); }
 let toastT;
 function toast(s){ const t=$('toast'); t.textContent=s; t.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display='none',2200); }
 
 
-/* ============ ОБЛАКО (Cloudflare Pages Functions + D1) ============ */
+/* ============ ОБЛАКО (Worker + D1, ключ семьи) ============ */
 const SNAP_KEY='kbzhu_ai_snap';
+const FAMILY_LS='kbzhu_family_key';
 const snapJson=p=>JSON.stringify({...p,u:0});
 let snap=(()=>{
   try{ const x=JSON.parse(localStorage.getItem(SNAP_KEY)||'null'); if(x&&typeof x==='object') return x; }catch(e){}
   const o={}; db.products.forEach(p=>o[p.id]=snapJson(p)); return o;
 })();
-const userPart=()=>({profiles:db.profiles,activeProfile:db.activeProfile,diary:db.diary,dishes:db.dishes,water:db.water,weight:db.weight});
+const userPart=()=>({
+  profiles:db.profiles,diary:db.diary,dishes:db.dishes,
+  water:db.water,waterU:db.waterU,weight:db.weight,
+  diaryTomb:db.diaryTomb,dishTomb:db.dishTomb,profileTomb:db.profileTomb,weightTomb:db.weightTomb
+});
 let lastUserStr=JSON.stringify(userPart());
 function saveSnap(){ try{ localStorage.setItem(SNAP_KEY,JSON.stringify(snap)); }catch(e){} }
 function stampProducts(){
@@ -566,35 +766,72 @@ function stampUser(){
   const j=JSON.stringify(userPart());
   if(j!==lastUserStr){ lastUserStr=j; db.userU=Date.now(); }
 }
-let syncing=false, again=false, syncT=null, lastEmail='';
+function familyKey(){ try{ return localStorage.getItem(FAMILY_LS)||''; }catch(e){ return ''; } }
+function apiHeaders(){ return {'Content-Type':'application/json','X-Family-Key':familyKey()}; }
+let syncing=false, again=false, syncT=null, askedKey=false;
 function setSync(st){
   const el=$('syncState'); if(!el) return;
   const mode=st==='ok'?'ok':st==='busy'?'busy':'off';
   el.classList.remove('ok','busy','off'); el.classList.add(mode);
-  const full=st==='ok'?'Синхронизировано'+(lastEmail?' · '+lastEmail:'')
+  const label=st==='ok'?'Облако':st==='busy'?'Синхр…':st==='auth'?'Ключ':'На устройстве';
+  const full=st==='ok'?'Синхронизировано'
     :st==='busy'?'Синхронизация…'
-    :'Нет связи или нужен вход — данные на устройстве';
+    :st==='auth'?'Ключ семьи не принят. Данные на устройстве.'
+    :'На устройстве';
   el.title=full;
-  el.innerHTML=`<span class="sync-dot"></span><span>${st==='ok'?'Облако':st==='busy'?'Синхр…':'На устройстве'}</span>`;
+  el.innerHTML=`<span class="sync-dot"></span><span>${label}</span>`;
+}
+function renderKeyInfo(){
+  const el=$('keyInfo'); if(!el) return;
+  el.textContent=familyKey()?'Ключ сохранён на этом устройстве.':'Ключ ещё не введён — дневник только на этом телефоне.';
+}
+function openFamilyKey(){
+  const dlg=$('keyDlg'); if(!dlg||dlg.open) return;
+  const status=$('keyStatus'); if(status) status.textContent='';
+  const input=$('keyInput'); if(input) input.value='';
+  dlg.showModal();
+}
+function ensureKey(){
+  if(familyKey()) return true;
+  setSync('off');
+  let asked=false;
+  try{ asked=localStorage.getItem('kbzhu_family_key_asked')==='1'; }catch(e){}
+  if(!askedKey && !asked){ askedKey=true; openFamilyKey(); }
+  return false;
 }
 function scheduleSync(delay=800){ clearTimeout(syncT); syncT=setTimeout(syncNow,delay); }
 async function syncNow(){
   if(syncing){ again=true; return; }
+  if(!ensureKey()) return;
   syncing=true; setSync('busy');
+  const gen=syncGen;
   try{
     const body={products:db.products,tomb:db.tomb,user:userPart(),userU:db.userU};
     const sent=body.tomb.length;
-    const r=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const r=await fetch('/api/sync',{method:'POST',headers:apiHeaders(),body:JSON.stringify(body)});
+    if(r.status===401){ setSync('auth'); openFamilyKey(); const st=$('keyStatus'); if(st) st.textContent='Сервер не принял ключ. Проверьте пароль семьи.'; return; }
     if(!r.ok) throw new Error('http '+r.status);
     if(!(r.headers.get('content-type')||'').includes('json')) throw new Error('not json');
     const j=await r.json();
     db.tomb=db.tomb.slice(sent);
-    lastEmail=j.email||'';
     applyServer(j);
     setSync('ok');
+    if(syncGen!==gen) scheduleSync(50);
   }catch(e){ console.warn('sync',e); setSync('off'); }
   finally{ syncing=false; if(again){ again=false; scheduleSync(50); } }
 }
+$('keyForm').onsubmit=e=>{
+  e.preventDefault();
+  const v=($('keyInput').value||'').trim();
+  if(!v){ $('keyStatus').textContent='Введите ключ'; return; }
+  localStorage.setItem(FAMILY_LS, v);
+  localStorage.removeItem('kbzhu_family_key_asked');
+  $('keyDlg').close();
+  renderKeyInfo();
+  toast('Ключ сохранён');
+  syncNow();
+};
+$('keyDlg').addEventListener('close', ()=>{ if(!familyKey()) localStorage.setItem('kbzhu_family_key_asked','1'); });
 function applyServer(j){
   const local=new Map(db.products.map(p=>[p.id,p]));
   (j.products||[]).forEach(row=>{
@@ -610,24 +847,25 @@ function applyServer(j){
   db.products=[...local.values()];
   snap={}; db.products.forEach(p=>snap[p.id]=snapJson(p)); saveSnap();
 
-  const u=j.user;
-  if(u && j.userU>(db.userU||0) && Array.isArray(u.profiles) && u.profiles.length){
-    if((db.userU||0)===0 && db.diary.length &&
-       !confirm('На сервере уже есть данные вашего аккаунта. Заменить ими данные этого устройства?\n\nОтмена — оставить данные этого устройства и отправить их на сервер.')){
-      db.userU=Date.now(); scheduleSync(50);
-    }else{
-      db.profiles=u.profiles;
-      db.dishes=Array.isArray(u.dishes)?u.dishes:[];
-      db.diary=Array.isArray(u.diary)?u.diary:[];
-      db.water=(u.water&&typeof u.water==='object')?u.water:{};
-      db.profiles.forEach(p=>{ if(!db.water[p.id]) db.water[p.id]={}; });
-      db.activeProfile=db.profiles.find(p=>p.id===u.activeProfile)?u.activeProfile:db.profiles[0].id;
-      db.userU=j.userU;
-      lastUserStr=JSON.stringify(userPart());
-    }
-  }
+  const keep=db.activeProfile;
+  const merged=mergeUser(j.user||{}, userPart());
+  if(merged.profiles.length) db.profiles=merged.profiles;
+  db.diary=merged.diary;
+  db.dishes=merged.dishes;
+  db.water=merged.water||{};
+  db.waterU=merged.waterU||{};
+  db.weight=merged.weight||{};
+  db.diaryTomb=merged.diaryTomb||[];
+  db.dishTomb=merged.dishTomb||[];
+  db.profileTomb=merged.profileTomb||[];
+  db.weightTomb=merged.weightTomb||[];
+  db.profiles.forEach(p=>{ if(!db.water[p.id]) db.water[p.id]={}; if(!Array.isArray(db.weight[p.id])) db.weight[p.id]=[]; });
+  db.activeProfile=db.profiles.find(p=>p.id===keep)?keep:db.profiles[0].id;
+  db.userU=Math.max(db.userU||0, Number(j.userU)||0);
+  lastUserStr=JSON.stringify(userPart());
   persist();
   renderProfileSwitch(); renderHome(); renderCatalog(); renderDishes(); fillGoals(); renderProfileList(); renderBatchesPage();
+  if($('stats') && !$('stats').hidden) renderStats();
 }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) scheduleSync(100); });
 window.addEventListener('online',()=>scheduleSync(100));
@@ -666,7 +904,7 @@ document.addEventListener('click',e=>{
 });
 function switchProfile(id){
   if(!db.profiles.find(p=>p.id===id)) return;
-  db.activeProfile=id; save();
+  db.activeProfile=id; persist();
   toggleProfileMenu(false);
   renderProfileSwitch(); renderHome(); fillGoals(); renderProfileList();
   if($('stats') && !$('stats').hidden) renderStats();
@@ -708,6 +946,7 @@ function showTab(name){
   if(name==='dishes') renderDishes();
   if(name==='goals'){ fillGoals(); renderProfileList(); }
   if(name==='stats') renderStats();
+  if(name==='backup') renderKeyInfo();
   toggleProfileMenu(false);
   window.scrollTo(0,0);
 }
@@ -715,7 +954,7 @@ $('tabbar').onclick=e=>{ const b=e.target.closest('[data-tab]'); if(b) showTab(b
 $('profileSeg').onclick=e=>{ const b=e.target.closest('[data-tab]'); if(b) showTab(b.dataset.tab); };
 
 /* ============ ДЕНЬ ============ */
-function setDay(d){ if(!d) return; currentDay=d; db.settings.lastDate=d; save(); renderHome(); }
+function setDay(d){ if(!d) return; currentDay=d; db.settings.lastDate=d; persist(); renderHome(); }
 function shiftDay(n){ const d=new Date(currentDay+'T00:00:00'); d.setDate(d.getDate()+n); setDay(isoDate(d)); }
 function dayRows(){ return db.diary.filter(x=>x.date===currentDay && x.profileId===db.activeProfile); }
 function sum(rows){ return rows.reduce((a,x)=>({k:a.k+x.kcal,p:a.p+x.p,f:a.f+x.f,c:a.c+x.c}),{k:0,p:0,f:0,c:0}); }
@@ -825,6 +1064,10 @@ function renderHome(){
         </button>
         <button type="button" class="plus" onclick="openAdd('${jsStr(m)}')" aria-label="Добавить в ${esc(m)}">${PLUS_SVG}</button>
       </div>
+      <div class="meal-tools">
+        <button type="button" class="secondary" onclick="copyMealFrom(shiftIso(today(),-1),'${jsStr(m)}')">Как вчера</button>
+        <button type="button" class="secondary" onclick="openPlate('${jsStr(m)}')">Фото</button>
+      </div>
       <div class="entries">${entries||'<div class="empty-meal">Нажмите +, чтобы добавить еду</div>'}</div>
     </article>`;
   }).join('');
@@ -849,6 +1092,10 @@ function renderHome(){
       <div class="eaten">Съедено <b>${fmt(s.k)}</b> из <b>${fmt(goalK)}</b> ккал</div>
     </div>
     <div class="macro-card">${macroHTML}</div>
+    <div class="quick-row">
+      <button type="button" class="secondary" onclick="openRepeat()">Повторить день</button>
+      <button type="button" class="secondary" onclick="openPlate()">Фото тарелки</button>
+    </div>
     <div class="water-card">
       <div><div class="small">Вода</div><b>${water}</b> <span class="small">${plural(water,'стакан','стакана','стаканов')}</span></div>
       <div class="water-actions">
@@ -863,6 +1110,8 @@ function addWater(n){
   const p=db.activeProfile;
   db.water[p]=db.water[p]||{};
   db.water[p][currentDay]=Math.max(0,(db.water[p][currentDay]||0)+n);
+  db.waterU[p]=db.waterU[p]||{};
+  db.waterU[p][currentDay]=Date.now();
   save(); renderHome();
 }
 
@@ -900,11 +1149,11 @@ function openDish(dishId=null){
     $('dishCalc').innerHTML=n.ingredientGrams?`Ингредиентов: <b>${fmt(n.ingredientGrams)} г</b> · выход: <b>${fmt(out)} г</b><br><b>${fmt(n.totalK)} ккал</b> всего · на 100 г выхода: <b>${fmt(n.totalK*100/out)} ккал</b> · Б ${fmt(n.totalP*100/out)} · Ж ${fmt(n.totalF*100/out)} · У ${fmt(n.totalC*100/out)}`:'Добавьте хотя бы один ингредиент.';
   }
   form.oninput=recalc; recalc();
-  form.onsubmit=e=>{ e.preventDefault(); const rows=[...document.querySelectorAll('.dish-ingredient')].map(r=>({productId:r.querySelector('[name=ingredientProduct]').value,grams:num(r.querySelector('[name=ingredientGrams]').value)})).filter(x=>x.productId&&x.grams>0); if(!rows.length){toast('Добавьте ингредиенты');return;} const name=new FormData(form).get('name').trim(); const yieldGrams=num(new FormData(form).get('yieldGrams')); const obj={id:d?.id||uid(),name,ingredients:rows,yieldGrams}; if(d) db.dishes=db.dishes.map(x=>x.id===d.id?obj:x); else db.dishes.push(obj); save(); $('dlg').close(); renderDishes(); toast('Блюдо сохранено'); };
+  form.onsubmit=e=>{ e.preventDefault(); const rows=[...document.querySelectorAll('.dish-ingredient')].map(r=>({productId:r.querySelector('[name=ingredientProduct]').value,grams:num(r.querySelector('[name=ingredientGrams]').value)})).filter(x=>x.productId&&x.grams>0); if(!rows.length){toast('Добавьте ингредиенты');return;} const name=new FormData(form).get('name').trim(); const yieldGrams=num(new FormData(form).get('yieldGrams')); const obj={...(d||{}),id:d?.id||uid(),name,ingredients:rows,yieldGrams,u:Date.now()}; if(d) db.dishes=db.dishes.map(x=>x.id===d.id?obj:x); else db.dishes.push(obj); save(); $('dlg').close(); renderDishes(); toast('Блюдо сохранено'); };
   $('dlg').showModal();
 }
 function editDish(id){ openDish(id); }
-function delDish(id){ if(!confirm('Удалить блюдо? Старые записи дневника сохранятся.')) return; db.dishes=db.dishes.filter(x=>x.id!==id); save(); renderDishes(); toast('Блюдо удалено'); }
+function delDish(id){ if(!confirm('Удалить блюдо? Старые записи дневника сохранятся.')) return; pushTomb('dishTomb', id); db.dishes=db.dishes.filter(x=>x.id!==id); save(); renderDishes(); toast('Блюдо удалено'); }
 function openDishAdd(dishId,entry=null,presetMeal=null){
   const d=db.dishes.find(x=>x.id===dishId); if(!d) return; const n=dishNutrition(d); const initDate=entry?.date||currentDay;
   const mealInit=entry?.meal||presetMeal||'Завтрак';
@@ -912,7 +1161,7 @@ function openDishAdd(dishId,entry=null,presetMeal=null){
   $('dlgTitle').textContent=entry?'Изменить блюдо в дневнике':'Добавить блюдо в дневник';
   $('dlgBody').innerHTML=`<form id="daf"><b>${esc(d.name)}</b><div class="small" style="margin:5px 0 12px">${fmt(n.k)} ккал · Б ${fmt(n.p)} · Ж ${fmt(n.f)} · У ${fmt(n.c)} на 100 г</div><label>Приём пищи</label><select name="meal">${mealOptions.map(x=>`<option ${x===mealInit?'selected':''}>${esc(x)}</option>`).join('')}</select><div class="formgrid keep2"><div><label>Вес порции, г</label><input name="grams" type="number" min="0.1" step=".1" inputmode="decimal" value="${entry?.grams||100}" required></div><div><label>Дата</label><input name="date" type="date" value="${initDate}" required></div></div><div class="small" id="dishDiaryPreview" style="font-size:14px;margin:6px 0"></div><button type="submit">Сохранить запись</button></form>`;
   const form=$('daf'); const preview=()=>{const g=num(form.grams.value)/100; $('dishDiaryPreview').textContent=`${fmt(n.k*g)} ккал · Б ${fmt(n.p*g)} · Ж ${fmt(n.f*g)} · У ${fmt(n.c*g)} на порцию`;}; form.grams.oninput=preview; preview();
-  form.onsubmit=e=>{e.preventDefault(); const x=new FormData(form),g=num(x.get('grams')),f=g/100; const obj={id:entry?.id||uid(),profileId:db.activeProfile,dishId:d.id,name:d.name,meal:x.get('meal'),date:x.get('date'),grams:g,kcal:n.k*f,p:n.p*f,f:n.f*f,c:n.c*f}; if(entry) db.diary=db.diary.map(y=>y.id===entry.id?obj:y); else db.diary.push(obj); save(); $('dlg').close(); if(obj.date===currentDay)renderHome(); toast('Блюдо добавлено в дневник');};
+  form.onsubmit=e=>{e.preventDefault(); const x=new FormData(form),g=num(x.get('grams')),f=g/100; const obj={...(entry||{}),id:entry?.id||uid(),profileId:db.activeProfile,dishId:d.id,name:d.name,meal:x.get('meal'),date:x.get('date'),grams:g,kcal:n.k*f,p:n.p*f,f:n.f*f,c:n.c*f,u:Date.now()}; if(entry) db.diary=db.diary.map(y=>y.id===entry.id?obj:y); else db.diary.push(obj); save(); $('dlg').close(); if(obj.date===currentDay)renderHome(); toast('Блюдо добавлено в дневник');};
   $('dlg').showModal();
 }
 
@@ -1546,6 +1795,7 @@ function openAdd(meal='Завтрак',entry=null,preselect=null){
       const en=effectiveNutrition(p);
       obj={id:entry?.id||uid(),profileId:db.activeProfile,productId:p.id,name:p.name,meal:d.meal,date:d.date,grams:g,kcal:en.k*factor,p:en.p*factor,f:en.f*factor,c:en.c*factor,fromBatch:en.fromBatch,batchId:en.batch?.id||null,batchDate:en.batch?.date||null};
     }
+    obj.u=Date.now();
     if(entry) db.diary=db.diary.map(x=>x.id===entry.id?obj:x);
     else db.diary.push(obj);
     save(); $('dlg').close();
@@ -1556,31 +1806,56 @@ function openAdd(meal='Завтрак',entry=null,preselect=null){
   };
   $('dlg').showModal();
 }
-
-function editEntry(id){ const x=db.diary.find(y=>y.id===id); if(!x) return; if(x.dishId) openDishAdd(x.dishId,x); else openAdd(mealKey(x),x); }
-function delEntry(id){ if(!confirm('Удалить запись?')) return; db.diary=db.diary.filter(x=>x.id!==id); save(); renderHome(); toast('Удалено'); }
+function editEntry(id){ const x=db.diary.find(y=>y.id===id); if(!x) return; if(x.dishId) openDishAdd(x.dishId,x); else if(!x.productId && x.k100==null && !x.refId) openCustomEntry(x); else openAdd(mealKey(x),x); }
+function delEntry(id){
+  const x=db.diary.find(y=>y.id===id); if(!x) return;
+  if(!confirm('Удалить запись?')) return;
+  pushTomb('diaryTomb', id);
+  db.diary=db.diary.filter(y=>y.id!==id);
+  save(); renderHome(); toast('Удалено');
+}
 function duplicateEntry(id){
   const x=db.diary.find(y=>y.id===id); if(!x) return;
-  const copy={...x,id:uid(),date:currentDay,profileId:db.activeProfile};
-  db.diary.push(copy); save(); renderHome(); toast('Запись продублирована');
+  db.diary.push({...x,id:uid(),date:currentDay,profileId:db.activeProfile,u:Date.now()});
+  save(); renderHome(); toast('Запись повторена');
 }
 
 /* ============ СТАТИСТИКА И ВЕС ============ */
 function statsDays(){
-  const out=[]; const end=new Date(currentDay+'T00:00:00');
+  if(statsMode==='week'){
+    const d=new Date(statsAnchor+'T00:00:00');
+    const monday=(d.getDay()+6)%7;
+    const start=new Date(d); start.setDate(d.getDate()-monday);
+    const out=[];
+    for(let i=0;i<7;i++){ const x=new Date(start); x.setDate(start.getDate()+i); out.push(isoDate(x)); }
+    return out;
+  }
+  const out=[]; const end=new Date(statsAnchor+'T00:00:00');
   for(let i=6;i>=0;i--){ const d=new Date(end); d.setDate(end.getDate()-i); out.push(isoDate(d)); }
   return out;
 }
+function shiftStats(dir){
+  const days=statsDays();
+  if(dir>0 && days[6]>=today()) return;
+  statsAnchor=shiftIso(statsAnchor, dir*7);
+  renderStats();
+}
+function setStatsMode(mode){ statsMode=mode; statsAnchor=today(); renderStats(); }
 function rowsForDate(date){ return db.diary.filter(x=>x.date===date&&x.profileId===db.activeProfile); }
 function renderStats(){
   const prof=activeProfile(), days=statsDays(), values=days.map(date=>({date,...sum(rowsForDate(date)),water:(db.water[db.activeProfile]||{})[date]||0}));
   const totals=values.reduce((a,x)=>({k:a.k+x.k,p:a.p+x.p,f:a.f+x.f,c:a.c+x.c,water:a.water+x.water}),{k:0,p:0,f:0,c:0,water:0});
-  const avg=totals.k/7, goal=kcal(prof.goals);
+  const goal=kcal(prof.goals);
+  const inGoal=values.filter(x=>x.k>0&&x.k<=goal*1.1).length;
+  $('statsTitle').textContent=statsMode==='week'?'Неделя':'Последние 7 дней';
   $('statsProfile').textContent=prof.name;
   $('statsRange').textContent=`${new Date(days[0]+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})} — ${new Date(days[6]+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}`;
-  $('statsTotals').innerHTML=[['Среднее ккал',avg,'ккал'],['Среднее Б',totals.p/7,'г'],['Среднее Ж',totals.f/7,'г'],['Среднее У',totals.c/7,'г']].map(x=>`<div class="metric"><span>${x[0]}</span><b>${fmt(x[1])}</b><span>${x[2]}</span></div>`).join('')+`<div class="metric"><span>Вода</span><b>${fmt(totals.water)}</b><span>стаканов</span></div><div class="metric"><span>Дни в цели</span><b>${values.filter(x=>x.k>0&&x.k<=goal*1.1).length}</b><span>из 7</span></div>`;
+  $('statsModes').innerHTML=`<button type="button" class="${statsMode==='roll'?'':'secondary'}" onclick="setStatsMode('roll')">7 дней</button><button type="button" class="${statsMode==='week'?'':'secondary'}" onclick="setStatsMode('week')">Неделя</button>`;
+  const forward=days[6]>=today();
+  $('statsNav').innerHTML=`<button type="button" class="secondary" onclick="shiftStats(-1)" aria-label="Назад">←</button><button type="button" class="secondary" onclick="setStatsMode('${statsMode}')">К текущей</button><button type="button" class="secondary" onclick="shiftStats(1)" ${forward?'disabled':''} aria-label="Вперёд">→</button>`;
+  $('statsTotals').innerHTML=[['Среднее ккал',totals.k/7,'ккал'],['Среднее Б',totals.p/7,'г'],['Среднее Ж',totals.f/7,'г'],['Среднее У',totals.c/7,'г']].map(x=>`<div class="metric"><span>${x[0]}</span><b>${fmt(x[1])}</b><span>${x[2]}</span></div>`).join('')+`<div class="metric"><span>Вода</span><b>${fmt(totals.water)}</b><span>стаканов</span></div><div class="metric"><span>Дни в цели</span><b>${inGoal}</b><span>±10%, если ели</span></div>`;
   const max=Math.max(goal,...values.map(x=>x.k),1);
-  $('statsChart').innerHTML=`<div class="bars">${values.map(x=>{ const h=Math.max(4,Math.round(x.k/max*140)); const day=new Date(x.date+'T00:00:00').toLocaleDateString('ru-RU',{weekday:'short'}); return `<div class="col"><span class="num">${fmt(x.k)}</span><div class="stem"><i style="height:${h}px"></i></div><span class="small">${day}</span></div>`; }).join('')}</div>`;
+  $('statsChart').innerHTML=`<div class="bars">${values.map(x=>{ const h=Math.max(4,Math.round((x.k||0)/max*120)); const day=new Date(x.date+'T00:00:00').toLocaleDateString('ru-RU',{weekday:'short'}); const cls=!x.k?'zero':x.k>goal*1.1?'over':x.k>=goal*0.9?'ok':''; return `<div class="col"><span class="num">${x.k?fmt(x.k):''}</span><div class="stem"><i class="${cls}" style="height:${h}px"></i></div><span class="small">${day}</span></div>`; }).join('')}</div>`;
   $('weightDate').value=currentDay; renderWeightHistory();
 }
 function renderWeightHistory(){
@@ -1592,20 +1867,58 @@ function addWeight(){
   if(!value){toast('Введите вес');return;}
   db.weight[db.activeProfile]=db.weight[db.activeProfile]||[];
   const old=db.weight[db.activeProfile].find(x=>x.date===date);
-  if(old) old.value=value; else db.weight[db.activeProfile].push({id:uid(),date,value});
+  if(old){ old.value=value; old.u=Date.now(); old.profileId=db.activeProfile; }
+  else db.weight[db.activeProfile].push({id:uid(),date,value,profileId:db.activeProfile,u:Date.now()});
   save(); $('weightValue').value=''; renderStats(); toast('Вес сохранён');
 }
-function deleteWeight(id){ db.weight[db.activeProfile]=(db.weight[db.activeProfile]||[]).filter(x=>x.id!==id); save(); renderStats(); }
+function deleteWeight(id){ pushTomb('weightTomb', id); db.weight[db.activeProfile]=(db.weight[db.activeProfile]||[]).filter(x=>x.id!==id); save(); renderStats(); }
 
 /* ============ ЦЕЛИ ============ */
+function syncPaceField(){
+  const goal=$('nGoal').value;
+  $('nPaceWrap').hidden=goal==='keep';
+  const pace=$('nPace');
+  if(goal==='gain'){ pace.max='0.75'; if(num(pace.value)>0.75) pace.value='0.75'; }
+  else pace.max='1';
+}
+function readBodyForm(){
+  return {sex:$('nSex').value,age:$('nAge').value,height:$('nHeight').value,weight:$('nWeight').value,activity:$('nAct').value,goal:$('nGoal').value,pace:$('nPace').value};
+}
 function fillGoals(){
-  const g=activeProfile().goals;
+  const prof=activeProfile(), g=prof.goals||{p:0,f:0,c:0}, b=prof.body||{};
   $('gP').value=g.p; $('gF').value=g.f; $('gC').value=g.c;
   $('gK').value=fmt(kcal(g));
+  $('nSex').value=b.sex||'';
+  $('nAge').value=b.age||'';
+  $('nHeight').value=b.height||'';
+  $('nWeight').value=b.weight||'';
+  $('nAct').value=b.activity||'';
+  $('nGoal').value=b.goal||'lose';
+  $('nPace').value=b.pace||0.5;
+  syncPaceField();
+}
+const NORM_ERR={sex:'Укажите пол',age:'Возраст от 14 до 90 лет',height:'Рост от 120 до 230 см',weight:'Вес от 35 до 250 кг',activity:'Выберите уровень активности',goal:'Выберите цель'};
+function calcNorm(){
+  const norm=computeNorm(readBodyForm());
+  if(norm.error){ toast(NORM_ERR[norm.error]||'Проверьте поля'); return; }
+  $('gP').value=norm.p; $('gF').value=norm.f; $('gC').value=norm.c;
+  $('gK').value=fmt(kcal(norm));
+  const prof=activeProfile();
+  prof.goals={p:norm.p,f:norm.f,c:norm.c};
+  prof.body={sex:norm.sex,age:norm.age,height:norm.height,weight:norm.weight,activity:norm.activity,goal:norm.goal,pace:norm.pace};
+  prof.u=Date.now();
+  save();
+  const limited=norm.limited?' Темп ограничен, чтобы не уйти ниже безопасных калорий.':'';
+  $('normNote').textContent=`Mifflin–St Jeor: ${norm.bmr} ккал, с активностью ${norm.tdee} ккал. Норма ${norm.kcal} ккал = Б ${norm.p}×4 + У ${norm.c}×4 + Ж ${norm.f}×9. Белок ${String(norm.proteinPer).replace('.',',')} г/кг.${limited}`;
+  renderHome(); renderProfileList();
+  toast('Норма рассчитана');
 }
 function saveGoals(){
   const prof=activeProfile();
   prof.goals={p:num($('gP').value),f:num($('gF').value),c:num($('gC').value)};
+  const body=readBodyForm();
+  if(body.sex||body.age||body.height||body.weight) prof.body={...(prof.body||{}), ...body, age:num(body.age), height:num(body.height), weight:num(body.weight), pace:num(body.pace)};
+  prof.u=Date.now();
   save(); fillGoals(); renderHome(); toast('Цели обновлены');
 }
 
@@ -1641,9 +1954,11 @@ function openProfile(id=null){
     e.preventDefault();
     const d=Object.fromEntries(new FormData(e.target));
     const obj={
+      ...(p||{}),
       id:p?.id||uid(),
       name:d.name.trim(),
-      goals:{p:num(d.p),f:num(d.f),c:num(d.c)}
+      goals:{p:num(d.p),f:num(d.f),c:num(d.c)},
+      u:Date.now()
     };
     if(p) db.profiles=db.profiles.map(x=>x.id===p.id?obj:x);
     else {
@@ -1660,10 +1975,14 @@ function delProfile(id){
   if(db.profiles.length<=1){ toast('Нельзя удалить последний профиль'); return; }
   const p=db.profiles.find(x=>x.id===id); if(!p) return;
   if(!confirm('Удалить профиль «'+p.name+'»? Его записи дневника и вода будут удалены.')) return;
+  db.diary.filter(x=>x.profileId===id).forEach(x=>pushTomb('diaryTomb', x.id));
+  (db.weight[id]||[]).forEach(x=>pushTomb('weightTomb', x.id));
+  pushTomb('profileTomb', id);
   db.profiles=db.profiles.filter(x=>x.id!==id);
   db.diary=db.diary.filter(x=>x.profileId!==id);
   delete db.water[id];
   delete db.weight[id];
+  if(db.waterU[id]) delete db.waterU[id];
   if(db.activeProfile===id) db.activeProfile=db.profiles[0].id;
   save(); renderProfileList(); renderProfileSwitch(); renderHome(); fillGoals();
   toast('Профиль удалён');
@@ -1706,7 +2025,17 @@ function importData(e){
       const keep=db.products.filter(p=>!m.products.some(q=>q.id===p.id));
       m.products=[...m.products,...keep];
       m.tomb=db.tomb||[]; m.userU=db.userU||0;
-      db=m; save();
+      const now=Date.now();
+      const diaryIds=new Set(m.diary.map(d=>d.id));
+      m.diaryTomb=[...(Array.isArray(x.diaryTomb)?x.diaryTomb:[]), ...(db.diaryTomb||[])];
+      db.diary.forEach(d=>{ if(d&&d.id&&!diaryIds.has(d.id)) m.diaryTomb.push({id:d.id,u:now}); });
+      const dishIds=new Set((Array.isArray(m.dishes)?m.dishes:[]).map(d=>d.id));
+      m.dishTomb=[...(Array.isArray(x.dishTomb)?x.dishTomb:[]), ...(db.dishTomb||[])];
+      (db.dishes||[]).forEach(d=>{ if(d&&d.id&&!dishIds.has(d.id)) m.dishTomb.push({id:d.id,u:now}); });
+      m.profileTomb=Array.isArray(x.profileTomb)?x.profileTomb:(db.profileTomb||[]);
+      m.weightTomb=Array.isArray(x.weightTomb)?x.weightTomb:(db.weightTomb||[]);
+      m.waterU=(x.waterU&&typeof x.waterU==='object')?x.waterU:{};
+      db=finishLoad(m); save();
       applyTheme(db.settings.theme||'light');
       renderProfileSwitch(); renderHome(); renderCatalog(); renderDishes(); fillGoals(); renderProfileList(); renderBatchesPage();
       $('backupInfo').textContent='Копия восстановлена.';
@@ -1717,19 +2046,216 @@ function importData(e){
 }
 function clearDiary(){
   if(!confirm('Удалить все записи дневника текущего профиля? Каталог, партии и цели останутся.')) return;
+  db.diary.filter(x=>x.profileId===db.activeProfile).forEach(x=>pushTomb('diaryTomb', x.id));
   db.diary=db.diary.filter(x=>x.profileId!==db.activeProfile);
   save(); renderHome(); toast('Дневник профиля очищен');
 }
 function resetAll(){
   if(!confirm('Сбросить ваши профили, дневник и воду? Общий каталог продуктов и партии останутся.')) return;
   if(!confirm('Точно? Это необратимо. Лучше сначала сделайте экспорт JSON.')) return;
+  const now=Date.now();
+  const oldWater=db.water||{};
+  const diaryTomb=[...(db.diaryTomb||[]), ...db.diary.map(d=>({id:d.id,u:now}))];
+  const dishTomb=[...(db.dishTomb||[]), ...(db.dishes||[]).map(d=>({id:d.id,u:now}))];
+  const profileTomb=[...(db.profileTomb||[]), ...db.profiles.filter(p=>p.id!=='u1'&&p.id!=='u2').map(p=>({id:p.id,u:now}))];
+  const weightTomb=[...(db.weightTomb||[])];
+  Object.values(db.weight||{}).forEach(arr=>{(arr||[]).forEach(w=>{ if(w&&w.id) weightTomb.push({id:w.id,u:now}); });});
   const keepP=db.products, keepT=db.tomb, keepU=db.userU;
-  db=clone(defaults); db.products=keepP; db.tomb=keepT; db.userU=keepU; save();
+  db=clone(defaults); db.products=keepP; db.tomb=keepT; db.userU=keepU;
+  db.settings.ui='yazio'; db.settings.theme='light';
+  db.profiles.forEach(p=>{ p.u=now; });
+  db.diaryTomb=diaryTomb.slice(-5000);
+  db.dishTomb=dishTomb.slice(-5000);
+  db.profileTomb=profileTomb.slice(-5000);
+  db.weightTomb=weightTomb.slice(-5000);
+  Object.entries(oldWater).forEach(([pid,days])=>{
+    db.water[pid]=db.water[pid]||{};
+    db.waterU[pid]=db.waterU[pid]||{};
+    Object.keys(days||{}).forEach(date=>{ db.water[pid][date]=0; db.waterU[pid][date]=now; });
+  });
+  save();
   currentDay=today();
   applyTheme(db.settings.theme||'light');
   renderProfileSwitch(); renderHome(); renderCatalog(); renderDishes(); fillGoals(); renderProfileList(); renderBatchesPage();
   $('backupInfo').textContent='Ваши данные сброшены.';
   toast('Данные сброшены');
+}
+
+/* ============ ПОВТОР И ФОТО ============ */
+function copyEntries(rows){
+  if(!rows.length){ toast('Нечего копировать'); return; }
+  const target=today(), now=Date.now();
+  rows.forEach((x,i)=>db.diary.push({...x,id:uid(),date:target,profileId:db.activeProfile,u:now+i}));
+  save();
+  if($('dlg').open) $('dlg').close();
+  setDay(target);
+  toast('Скопировано на сегодня: '+rows.length);
+}
+function copyMealFrom(date, meal){
+  if(!date||date===today()){ toast('Выберите другой день'); return; }
+  copyEntries(db.diary.filter(x=>x.date===date && x.profileId===db.activeProfile && (!meal || mealKey(x)===meal)));
+}
+function openRepeat(){
+  const y=shiftIso(today(),-1);
+  $('dlgTitle').textContent='Повторить';
+  $('dlgBody').innerHTML=`<p class="small">Копия попадёт на сегодня. КБЖУ останутся как в записях, партии заново не считаются.</p>
+    <button type="button" onclick="copyMealFrom('${y}')" style="width:100%;margin-bottom:8px">Вчера целиком</button>
+    <div class="actions" style="margin-bottom:12px">${MEALS.map(m=>`<button type="button" class="secondary" onclick="copyMealFrom('${y}','${jsStr(m)}')">Вчера: ${esc(m)}</button>`).join('')}</div>
+    <form id="rep"><label>Другая дата</label><input name="date" type="date" value="${y}" required>
+    <label>Что скопировать</label><select name="meal"><option value="">Весь день</option>${MEALS.map(m=>`<option>${esc(m)}</option>`).join('')}</select>
+    <button type="submit">Скопировать на сегодня</button></form>`;
+  $('rep').onsubmit=e=>{ e.preventDefault(); const d=new FormData(e.target); copyMealFrom(d.get('date'), d.get('meal')); };
+  showDlg();
+}
+function roundFood(v){ return Math.round((Number(v)||0)*10)/10; }
+function openCustomEntry(entry){
+  const grams=num(entry.grams)||100;
+  const per=entry.per100||{k:grams?entry.kcal*100/grams:0,p:grams?entry.p*100/grams:0,f:grams?entry.f*100/grams:0,c:grams?entry.c*100/grams:0};
+  $('dlgTitle').textContent='Изменить запись';
+  $('dlgBody').innerHTML=`<form id="cf"><label>Название</label><input name="name" required value="${esc(entry.name)}">
+    <label>Приём пищи</label><select name="meal">${MEALS.map(x=>`<option ${entry.meal===x?'selected':''}>${esc(x)}</option>`).join('')}</select>
+    <div class="formgrid keep2">
+      <div><label>Граммы</label><input name="grams" type="number" min="1" step="1" value="${grams}"></div>
+      <div><label>Ккал / 100 г</label><input name="k" type="number" min="0" step="0.1" value="${roundFood(per.k)}"></div>
+      <div><label>Белки / 100 г</label><input name="p" type="number" min="0" step="0.1" value="${roundFood(per.p)}"></div>
+      <div><label>Жиры / 100 г</label><input name="f" type="number" min="0" step="0.1" value="${roundFood(per.f)}"></div>
+      <div><label>Углеводы / 100 г</label><input name="c" type="number" min="0" step="0.1" value="${roundFood(per.c)}"></div>
+      <div><label>Дата</label><input name="date" type="date" value="${entry.date||currentDay}"></div>
+    </div>
+    <div class="small" id="customPreview"></div><button type="submit">Сохранить</button></form>`;
+  const form=$('cf');
+  const preview=()=>{ const g=num(form.grams.value), ratio=g/100; $('customPreview').textContent=`${fmt(num(form.k.value)*ratio)} ккал · Б ${fmt(num(form.p.value)*ratio)} · Ж ${fmt(num(form.f.value)*ratio)} · У ${fmt(num(form.c.value)*ratio)}`; };
+  form.oninput=preview; preview();
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const d=Object.fromEntries(new FormData(form));
+    const g=num(d.grams)||1, ratio=g/100, k=num(d.k), p=num(d.p), fat=num(d.f), c=num(d.c);
+    const obj={...entry,name:d.name.trim(),meal:d.meal,date:d.date,grams:g,kcal:k*ratio,p:p*ratio,f:fat*ratio,c:c*ratio,per100:{k,p,f:fat,c},u:Date.now()};
+    db.diary=db.diary.map(x=>x.id===entry.id?obj:x);
+    save(); $('dlg').close(); renderHome(); toast('Запись сохранена');
+  };
+  showDlg();
+}
+function matchCatalog(name){
+  const n=String(name||'').trim().toLowerCase();
+  if(n.length<2) return null;
+  return db.products.find(p=>(p.name||'').toLowerCase()===n)
+    || db.products.find(p=>{ const pn=(p.name||'').toLowerCase(); return pn.length>3 && (n.includes(pn)||pn.includes(n)); })
+    || null;
+}
+function openPlate(meal){ plateMeal=meal||''; const input=$('plateFile'); if(!input) return; input.value=''; input.click(); }
+function loadImageEl(file){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{ URL.revokeObjectURL(url); resolve(img); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src=url;
+  });
+}
+function canvasBlob(canvas, quality){ return new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality)); }
+async function compressImage(file){
+  const img=await loadImageEl(file);
+  const scale=Math.min(1, 1280/Math.max(img.width, img.height, 1));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1, Math.round(img.width*scale));
+  canvas.height=Math.max(1, Math.round(img.height*scale));
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  let quality=0.72, blob=await canvasBlob(canvas, quality);
+  while(blob && blob.size>900000 && quality>0.45){ quality-=0.1; blob=await canvasBlob(canvas, quality); }
+  if(!blob) throw new Error('blob');
+  return blob;
+}
+function blobToBase64(blob){
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onload=()=>resolve(String(r.result||'').split(',')[1]||'');
+    r.onerror=()=>reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+function showPlateReview(items, statusText){
+  const meal=plateMeal && (MEALS.includes(plateMeal)||plateMeal) ? plateMeal : 'Обед';
+  const mealChoices=mealNamesForDay();
+  if(!mealChoices.includes(meal)) mealChoices.push(meal);
+  $('dlgTitle').textContent='Фото тарелки';
+  const rows=(items||[]).map(it=>{
+    const product=matchCatalog(it.name);
+    let k=it.k, p=it.p, f=it.f, c=it.c, note='', productId='', fromBatch=false, batchId='', batchDate='';
+    if(product){
+      const en=effectiveNutrition(product);
+      k=en.k; p=en.p; f=en.f; c=en.c; productId=product.id; fromBatch=!!en.fromBatch; batchId=en.batch?.id||''; batchDate=en.batch?.date||'';
+      note=`В каталоге есть «${esc(product.name)}» — подставлены его КБЖУ${fromBatch?' (активная партия)':''}.`;
+    }
+    return `<div class="photo-item"><label>Название</label><input name="name" value="${esc(it.name||'')}">
+      <div class="formgrid keep2">
+        <div><label>Граммы</label><input name="grams" type="number" min="1" step="1" value="${roundFood(it.grams)||100}"></div>
+        <div><label>Ккал / 100 г</label><input name="k" type="number" min="0" step="0.1" value="${roundFood(k)}"></div>
+        <div><label>Белки</label><input name="p" type="number" min="0" step="0.1" value="${roundFood(p)}"></div>
+        <div><label>Жиры</label><input name="f" type="number" min="0" step="0.1" value="${roundFood(f)}"></div>
+        <div><label>Углеводы</label><input name="c" type="number" min="0" step="0.1" value="${roundFood(c)}"></div>
+      </div>
+      <div class="small portion"></div>${note?`<div class="small">${note}</div>`:''}
+      <label class="checkline"><input type="checkbox" name="use" checked> Добавить</label>
+      <input type="hidden" name="productId" value="${esc(productId)}"><input type="hidden" name="fromBatch" value="${fromBatch?'1':''}">
+      <input type="hidden" name="batchId" value="${esc(batchId)}"><input type="hidden" name="batchDate" value="${esc(batchDate)}">
+      <input type="hidden" name="catalogK" value="${product?roundFood(k):''}"></div>`;
+  }).join('');
+  $('dlgBody').innerHTML=`<div class="ocr-status" id="plateStatus">${esc(statusText||'Проверьте список. Цифры — оценка, их можно поправить.')}</div>
+    <form id="plateForm"><label>Приём пищи</label><select name="meal">${mealChoices.map(m=>`<option ${m===meal?'selected':''}>${esc(m)}</option>`).join('')}</select>
+    ${rows||'<div class="empty">Ничего не распознано. Сфотографируйте ближе или добавьте продукты вручную.</div>'}
+    <button type="submit" ${items&&items.length?'':'disabled'}>Добавить в дневник</button></form>`;
+  const form=$('plateForm');
+  const paint=box=>{
+    const g=num(box.querySelector('[name=grams]').value), ratio=g/100;
+    box.querySelector('.portion').textContent=`На порцию: ${fmt(num(box.querySelector('[name=k]').value)*ratio)} ккал · Б ${fmt(num(box.querySelector('[name=p]').value)*ratio)} · Ж ${fmt(num(box.querySelector('[name=f]').value)*ratio)} · У ${fmt(num(box.querySelector('[name=c]').value)*ratio)}`;
+  };
+  form.querySelectorAll('.photo-item').forEach(paint);
+  form.oninput=e=>{ const box=e.target.closest('.photo-item'); if(box) paint(box); };
+  form.onsubmit=ev=>{
+    ev.preventDefault();
+    const mealName=form.querySelector('[name=meal]').value, now=Date.now();
+    let added=0;
+    [...form.querySelectorAll('.photo-item')].forEach((box,i)=>{
+      if(!box.querySelector('[name=use]').checked) return;
+      const name=box.querySelector('[name=name]').value.trim(), grams=num(box.querySelector('[name=grams]').value);
+      if(!name||!grams) return;
+      const k=num(box.querySelector('[name=k]').value), p=num(box.querySelector('[name=p]').value), fat=num(box.querySelector('[name=f]').value), c=num(box.querySelector('[name=c]').value), ratio=grams/100;
+      const productId=box.querySelector('[name=productId]').value, catalogK=box.querySelector('[name=catalogK]').value;
+      const obj={id:uid(),profileId:db.activeProfile,name,meal:mealName,date:currentDay,grams,kcal:k*ratio,p:p*ratio,f:fat*ratio,c:c*ratio,per100:{k,p,f:fat,c},source:'photo',u:now+i};
+      if(productId && catalogK!=='' && roundFood(k)===roundFood(catalogK)){
+        obj.productId=productId; obj.fromBatch=box.querySelector('[name=fromBatch]').value==='1';
+        obj.batchId=box.querySelector('[name=batchId]').value||null; obj.batchDate=box.querySelector('[name=batchDate]').value||null;
+      }
+      db.diary.push(obj); added++;
+    });
+    if(!added){ toast('Отметьте хотя бы один продукт'); return; }
+    save(); $('dlg').close(); renderHome(); toast('Добавлено: '+added);
+  };
+  showDlg();
+}
+async function onPlateFile(e){
+  const file=e.target.files&&e.target.files[0];
+  e.target.value='';
+  if(!file) return;
+  if(!familyKey()){ openFamilyKey(); toast('Сначала введите ключ семьи'); return; }
+  $('dlgTitle').textContent='Фото тарелки';
+  $('dlgBody').innerHTML='<div class="ocr-status" id="plateStatus">Сжимаю фото…</div>';
+  showDlg();
+  try{
+    const blob=await compressImage(file);
+    const b64=await blobToBase64(blob);
+    const status=$('plateStatus'); if(status) status.textContent='Распознаю тарелку…';
+    const r=await fetch('/api/recognize',{method:'POST',headers:apiHeaders(),body:JSON.stringify({image:b64,mime:'image/jpeg'})});
+    if(r.status===401){ setSync('auth'); $('dlg').close(); openFamilyKey(); const st=$('keyStatus'); if(st) st.textContent='Сервер не принял ключ. Проверьте пароль семьи.'; return; }
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){ $('dlgBody').innerHTML='<div class="ocr-status">Не удалось распознать фото. Попробуйте ещё раз или добавьте продукты вручную.</div>'; return; }
+    showPlateReview(Array.isArray(j.items)?j.items:[], j.warning||'');
+  }catch(err){
+    console.warn('plate', err);
+    const el=$('plateStatus');
+    if(el) el.textContent='Нет связи или фото не открылось. Дневник по-прежнему на устройстве.';
+    else toast('Фото не отправилось');
+  }
 }
 
 /* ============ КАЛЕНДАРЬ ============ */
@@ -1771,6 +2297,8 @@ renderHome();
 fillGoals();
 renderCatalog();
 renderProfileList();
+renderKeyInfo();
+const plateInput=$('plateFile'); if(plateInput) plateInput.addEventListener('change', onPlateFile);
 scheduleSync(100);
 setTimeout(()=>loadRef(), 500);
 </script>
