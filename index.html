@@ -248,6 +248,9 @@ label{font-size:12px;color:var(--muted);font-weight:700;display:block}
 .batch-calc b{color:var(--accent-dark)}
 .batch-card h3{margin:0 0 4px}
 .ocr-status{font-size:13px;color:var(--muted);margin:8px 0}
+.barcode-stage{position:relative;width:100%;height:220px;overflow:hidden;border-radius:14px;background:#000}
+.barcode-stage video{width:100%;height:100%;object-fit:cover}
+.barcode-stage .band{position:absolute;left:7%;right:7%;top:36%;height:28%;border:2px solid var(--accent);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.45);pointer-events:none}
 .sheet-label{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
 .food-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);cursor:pointer}
 .food-row .nm{flex:1;min-width:0}
@@ -1280,6 +1283,9 @@ function renderCatalog(){
 
 /* ============ ПРОДУКТ: ФОРМА (с OCR) ============ */
 let barcodeScanner=null;
+let barcodeNative=null;
+let barcodeFound=false;
+const BARCODE_CACHE_KEY='kbzhu_barcode_v1';
 
 function productForm(p={}){
   $('dlgTitle').textContent=p.id?'Изменить продукт':'Новый продукт';
@@ -1290,7 +1296,7 @@ function productForm(p={}){
       <input type="file" id="ocrFile" accept="image/*" hidden>
     </div>
     <div id="barcodePanel" class="card" hidden style="margin:8px 0;padding:10px">
-      <div class="row"><b>Наведите камеру на штрихкод</b><button type="button" class="ghost" onclick="stopBarcodeScanner()">Закрыть</button></div>
+      <div class="row"><b>Наведите камеру на штрихкод</b><div class="actions"><button type="button" class="ghost" id="barcodeTorch" hidden onclick="toggleBarcodeTorch()">Фонарик</button><button type="button" class="ghost" onclick="stopBarcodeScanner()">Закрыть</button></div></div>
       <div id="barcodeReader" style="margin-top:8px"></div>
       <div class="ocr-status" id="barcodeStatus">Запрашиваю доступ к камере…</div>
     </div>
@@ -1361,76 +1367,266 @@ function fillFromOCR(text) {
   if (cMatch) form.c.value = parseFloat(cMatch[1].replace(',', '.'));
 }
 
+function scannerVideoTrack(){
+  if(barcodeNative&&barcodeNative.track) return barcodeNative.track;
+  const video=document.querySelector('#barcodeReader video');
+  return video&&video.srcObject&&video.srcObject.getVideoTracks?video.srcObject.getVideoTracks()[0]:null;
+}
+async function enableTorchButton(){
+  const btn=$('barcodeTorch'); if(!btn) return;
+  const track=scannerVideoTrack();
+  const caps=track&&track.getCapabilities?track.getCapabilities():{};
+  btn.hidden=!(caps.torch);
+  if(caps.focusMode&&caps.focusMode.includes('continuous')){
+    try{ await track.applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){}
+  }
+}
+async function toggleBarcodeTorch(){
+  const track=scannerVideoTrack(); if(!track) return;
+  const next=!barcodeNative||!barcodeNative.torchOn;
+  try{
+    await track.applyConstraints({advanced:[{torch:next}]});
+    if(barcodeNative) barcodeNative.torchOn=next;
+    const btn=$('barcodeTorch'); if(btn) btn.textContent=next?'Фонарик выкл':'Фонарик';
+  }catch(e){ console.warn('torch', e); }
+}
 async function stopBarcodeScanner(){
-  if (barcodeScanner) {
-    try { await barcodeScanner.stop(); } catch (e) { console.warn('barcode stop', e); }
-    try { barcodeScanner.clear(); } catch (e) {}
+  if(barcodeNative){
+    barcodeNative.stopped=true;
+    if(barcodeNative.timer) cancelAnimationFrame(barcodeNative.timer);
+    try{ barcodeNative.stream.getTracks().forEach(t=>t.stop()); }catch(e){}
+    if(barcodeNative.video) barcodeNative.video.srcObject=null;
+    barcodeNative=null;
+  }
+  if(barcodeScanner){
+    try{ await barcodeScanner.stop(); }catch(e){ console.warn('barcode stop', e); }
+    try{ barcodeScanner.clear(); }catch(e){}
     barcodeScanner=null;
   }
   const panel=$('barcodePanel');
   if(panel) panel.hidden=true;
 }
-
+function acceptBarcode(code, cameraMs){
+  if(barcodeFound||!isRetailBarcode(code)) return;
+  barcodeFound=true;
+  const status=$('barcodeStatus');
+  if(status) status.textContent='Штрихкод '+barcodeDigits(code)+' прочитан.';
+  stopBarcodeScanner().then(()=>lookupBarcode(code, {cameraMs}));
+}
+async function startNativeBarcode(reader, status, formats, t0){
+  const stream=await navigator.mediaDevices.getUserMedia({
+    audio:false,
+    video:{ facingMode:{ideal:'environment'}, width:{ideal:1280,max:1920}, height:{ideal:720,max:1080} }
+  });
+  reader.innerHTML='<div class="barcode-stage"><video playsinline muted></video><div class="band"></div></div>';
+  const video=reader.querySelector('video');
+  video.srcObject=stream;
+  await video.play();
+  const track=stream.getVideoTracks()[0];
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d', {willReadFrequently:true});
+  const detector=new BarcodeDetector({formats});
+  barcodeNative={stream, video, track, canvas, stopped:false, torchOn:false, timer:0};
+  await enableTorchButton();
+  status.textContent='Камера за '+Math.round(performance.now()-t0)+' мс. Держите штрихкод в рамке.';
+  let busy=false, last=0;
+  const tick=async (now)=>{
+    if(!barcodeNative||barcodeNative.stopped||barcodeFound) return;
+    if(!busy && now-last>70 && video.readyState>=2 && video.videoWidth){
+      busy=true; last=now;
+      try{
+        const vw=video.videoWidth, vh=video.videoHeight;
+        const rw=Math.max(1, Math.floor(vw*0.86)), rh=Math.max(1, Math.floor(vh*0.36));
+        canvas.width=rw; canvas.height=rh;
+        ctx.drawImage(video, Math.floor((vw-rw)/2), Math.floor((vh-rh)/2), rw, rh, 0, 0, rw, rh);
+        const codes=await detector.detect(canvas);
+        const hit=(codes||[]).map(c=>c.rawValue).find(isRetailBarcode);
+        if(hit && barcodeNative && !barcodeNative.stopped){
+          acceptBarcode(hit, Math.round(performance.now()-t0));
+          return;
+        }
+      }catch(e){ console.warn('barcode detect', e); }
+      busy=false;
+    }
+    if(barcodeNative && !barcodeNative.stopped) barcodeNative.timer=requestAnimationFrame(tick);
+  };
+  barcodeNative.timer=requestAnimationFrame(tick);
+}
+async function startHtml5Barcode(status, t0){
+  if(typeof Html5Qrcode==='undefined'){
+    status.textContent='Сканер не загрузился. Проверьте интернет-соединение.';
+    return;
+  }
+  const formats=window.Html5QrcodeSupportedFormats;
+  const formatsToSupport=formats?[formats.EAN_13, formats.EAN_8, formats.UPC_A, formats.UPC_E].filter(v=>v!=null):undefined;
+  const onCode=code=>acceptBarcode(code, Math.round(performance.now()-t0));
+  const base={fps:15, qrbox:{width:260,height:110}, aspectRatio:1.777, disableFlip:true};
+  const withVideo={...base, videoConstraints:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}}};
+  const make=()=>new Html5Qrcode('barcodeReader', {verbose:false, formatsToSupport, experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+  barcodeScanner=make();
+  try{
+    await barcodeScanner.start({facingMode:'environment'}, withVideo, onCode, ()=>{});
+  }catch(err){
+    console.warn('barcode constraints', err);
+    try{ await barcodeScanner.stop(); }catch(e){}
+    try{ barcodeScanner.clear(); }catch(e){}
+    barcodeScanner=make();
+    try{
+      await barcodeScanner.start({facingMode:'environment'}, base, onCode, ()=>{});
+    }catch(err2){
+      console.error('barcode start', err2);
+      status.textContent='Не удалось открыть камеру. Разрешите доступ к камере и используйте HTTPS.';
+      await stopBarcodeScanner();
+      return;
+    }
+  }
+  status.textContent='Камера за '+Math.round(performance.now()-t0)+' мс. Держите штрихкод в рамке.';
+  enableTorchButton();
+}
 async function startBarcodeScanner(){
   const panel=$('barcodePanel'), status=$('barcodeStatus');
   if(!panel||!status) return;
-  if(typeof Html5Qrcode==='undefined') { status.textContent='Сканер не загрузился. Проверьте интернет-соединение.'; panel.hidden=false; return; }
+  barcodeFound=false;
   panel.hidden=false;
-  status.textContent='Запрашиваю доступ к камере…';
+  status.textContent='Открываю камеру…';
+  const t0=performance.now();
   await stopBarcodeScanner();
   panel.hidden=false;
-  barcodeScanner=new Html5Qrcode('barcodeReader');
-  try {
-    await barcodeScanner.start(
-      {facingMode:'environment'},
-      {fps:10, qrbox:{width:280,height:160}, aspectRatio:1.777},
-      async code => {
-        status.textContent='Штрихкод '+code+' найден. Ищу продукт…';
-        await stopBarcodeScanner();
-        await lookupBarcode(code);
-      },
-      () => {}
-    );
-    status.textContent='Наведите камеру на EAN-8, EAN-13 или UPC-код.';
-  } catch (err) {
-    console.error('barcode start',err);
-    status.textContent='Не удалось открыть камеру. Разрешите доступ к камере и используйте HTTPS.';
-    await stopBarcodeScanner();
+  const reader=$('barcodeReader');
+  if(reader) reader.innerHTML='';
+  if(window.BarcodeDetector && navigator.mediaDevices){
+    try{
+      const supported=BarcodeDetector.getSupportedFormats?await BarcodeDetector.getSupportedFormats():['ean_13','ean_8','upc_a','upc_e'];
+      const wanted=['ean_13','ean_8','upc_a','upc_e'].filter(f=>supported.includes(f));
+      await startNativeBarcode(reader, status, wanted.length?wanted:['ean_13','ean_8','upc_a','upc_e'], t0);
+      return;
+    }catch(err){
+      console.warn('native barcode', err);
+      status.textContent='Встроенный сканер не открылся, пробую запасной…';
+      if(barcodeNative){ barcodeNative.stopped=true; try{ barcodeNative.stream.getTracks().forEach(t=>t.stop()); }catch(e){} barcodeNative=null; }
+      if(reader) reader.innerHTML='';
+    }
   }
+  await startHtml5Barcode(status, t0);
 }
 
-function openBarcodeProduct(){ productForm(); setTimeout(startBarcodeScanner,120); }
+function openBarcodeProduct(){ productForm(); requestAnimationFrame(()=>requestAnimationFrame(()=>startBarcodeScanner())); }
 
-async function lookupBarcode(code){
+function barcodeDigits(code){ return String(code??'').replace(/\D/g,'').slice(0,20); }
+function barcodeAliases(code){
+  const d=barcodeDigits(code);
+  const keys=new Set();
+  if(d) keys.add(d);
+  if(d.length===13 && d.startsWith('0')) keys.add(d.slice(1));
+  if(d.length===12) keys.add('0'+d);
+  return [...keys];
+}
+function isRetailBarcode(code){
+  const d=barcodeDigits(code);
+  return d.length===6 || d.length===8 || d.length===12 || d.length===13;
+}
+function findCatalogByBarcode(code){
+  const keys=new Set(barcodeAliases(code));
+  return db.products.find(p=>barcodeAliases(p.barcode).some(k=>keys.has(k)))||null;
+}
+function readBarcodeCache(){
+  try{ const x=JSON.parse(localStorage.getItem(BARCODE_CACHE_KEY)||'{}'); return x&&typeof x==='object'?x:{}; }catch(e){ return {}; }
+}
+function writeBarcodeCache(code, info){
+  const key=barcodeDigits(code); if(!key||!info) return;
+  const cache=readBarcodeCache();
+  cache[key]={name:info.name||'',brand:info.brand||'',category:info.category||'',k:info.k,p:info.p,f:info.f,c:info.c,u:Date.now()};
+  const keys=Object.keys(cache);
+  if(keys.length>400) keys.sort((a,b)=>(cache[a].u||0)-(cache[b].u||0)).slice(0,keys.length-400).forEach(k=>delete cache[k]);
+  try{ localStorage.setItem(BARCODE_CACHE_KEY, JSON.stringify(cache)); }catch(e){}
+}
+function fillBarcodeForm(info, note){
+  const f=$('pf'); if(!f||!info) return;
+  f.barcode.value=info.code||barcodeDigits(info.code)||'';
+  if(info.name) f.name.value=info.name;
+  if(info.brand!=null) f.brand.value=info.brand;
+  if(info.k!=null && info.k!=='') f.k.value=roundNutrition(info.k);
+  if(info.p!=null && info.p!=='') f.p.value=roundNutrition(info.p);
+  if(info.f!=null && info.f!=='') f.f.value=roundNutrition(info.f);
+  if(info.c!=null && info.c!=='') f.c.value=roundNutrition(info.c);
+  if(info.category && [...f.category.options].some(o=>o.value===info.category)) f.category.value=info.category;
   const status=$('ocrStatus');
-  if(status) status.textContent='Получаю данные продукта…';
-  try {
-    const fields='code,product_name,product_name_ru,brands,categories_tags,nutriments,serving_size';
-    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields='+fields,{headers:{Accept:'application/json'}});
+  if(status) status.textContent=note;
+}
+function infoFromCatalog(p, code){
+  return {code, name:p.name||'', brand:p.brand||'', category:p.category||'', k:p.k, p:p.p, f:p.f, c:p.c};
+}
+async function familyBarcode(code, product){
+  if(typeof familyKey!=='function' || !familyKey()) return null;
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(), 2500);
+  try{
+    const r=await fetch('/api/barcode',{method:'POST',headers:apiHeaders(),body:JSON.stringify(product?{code,product}:{code}),signal:ctrl.signal});
+    if(!r.ok) return null;
+    return await r.json();
+  }catch(e){ return null; }
+  finally{ clearTimeout(timer); }
+}
+async function lookupBarcode(code, meta){
+  const digits=barcodeDigits(code);
+  const cameraMs=meta&&meta.cameraMs;
+  const camNote=cameraMs!=null?' Камера '+cameraMs+' мс.':'';
+  const status=$('ocrStatus');
+  const started=performance.now();
+  const finish=(note)=>fillBarcodeForm({code:digits}, note);
+  const local=findCatalogByBarcode(digits);
+  if(local){
+    const ms=Math.round(performance.now()-started);
+    fillBarcodeForm(infoFromCatalog(local, digits), 'Уже в каталоге, сеть не нужна ('+ms+' мс).'+camNote+' Проверьте и сохраните.');
+    return;
+  }
+  const cached=readBarcodeCache()[digits] || barcodeAliases(digits).map(k=>readBarcodeCache()[k]).find(Boolean);
+  if(cached){
+    const ms=Math.round(performance.now()-started);
+    fillBarcodeForm({...cached, code:digits}, 'Нашёл на этом телефоне ('+ms+' мс).'+camNote+' Проверьте поля.');
+    return;
+  }
+  if(status) status.textContent='Спрашиваю семейный кэш…'+camNote;
+  const family=await familyBarcode(digits);
+  if(family&&family.hit&&family.product){
+    writeBarcodeCache(digits, family.product);
+    const ms=Math.round(performance.now()-started);
+    fillBarcodeForm({...family.product, code:digits}, 'Нашёл у семьи ('+ms+' мс).'+camNote+' Проверьте поля.');
+    return;
+  }
+  if(status) status.textContent='Ищу в Open Food Facts…'+camNote;
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(), 5000);
+  try{
+    const fields='code,product_name,product_name_ru,brands,categories_tags,nutriments';
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(digits)+'.json?fields='+fields,{headers:{Accept:'application/json'},signal:ctrl.signal});
     if(!r.ok) throw new Error('HTTP '+r.status);
     const j=await r.json();
-    if(!j.product || j.status===0) {
-      if(status) status.textContent='Продукт не найден. Заполните поля вручную.';
-      const f=$('pf'); if(f) f.barcode.value=code;
+    const ms=Math.round(performance.now()-started);
+    if(!j.product || j.status===0){
+      finish('Продукт не найден ('+ms+' мс). Заполните поля вручную.');
+      const f=$('pf'); if(f) f.barcode.value=digits;
       return;
     }
-    const product=j.product, n=product.nutriments||{}, f=$('pf');
-    if(!f) return;
+    const product=j.product, n=product.nutriments||{};
     const kcal=n['energy-kcal_100g'] ?? (n['energy_100g'] ? Number(n['energy_100g'])/4.184 : '');
-    f.barcode.value=code;
-    f.name.value=product.product_name_ru || product.product_name || '';
-    f.brand.value=product.brands || '';
-    if(kcal!=='') f.k.value=roundNutrition(kcal);
-    f.p.value=roundNutrition(n.proteins_100g);
-    f.f.value=roundNutrition(n.fat_100g);
-    f.c.value=roundNutrition(n.carbohydrates_100g);
-    const category=guessCategory(product.categories_tags||[]);
-    if(category) f.category.value=category;
-    if(status) status.textContent='Данные найдены. Проверьте их и нажмите «Сохранить продукт».';
-  } catch(err) {
+    const info={
+      code:digits,
+      name:product.product_name_ru || product.product_name || '',
+      brand:product.brands || '',
+      category:guessCategory(product.categories_tags||[]),
+      k:kcal, p:n.proteins_100g, f:n.fat_100g, c:n.carbohydrates_100g
+    };
+    writeBarcodeCache(digits, info);
+    fillBarcodeForm(info, 'Open Food Facts ответил за '+ms+' мс.'+camNote+' Проверьте и сохраните.');
+    familyBarcode(digits, info);
+  }catch(err){
     console.error('barcode lookup',err);
-    if(status) status.textContent='Не удалось найти продукт по штрихкоду. Заполните поля вручную.';
-  }
+    const f=$('pf'); if(f) f.barcode.value=digits;
+    if(status) status.textContent=err&&err.name==='AbortError'
+      ? 'Open Food Facts не ответил за 5 с. Заполните поля вручную.'
+      : 'Не удалось найти продукт по штрихкоду. Заполните поля вручную.';
+  }finally{ clearTimeout(timer); }
 }
 
 function roundNutrition(v){ const n=Number(v); return Number.isFinite(n)?Math.round(n*10)/10:0; }
