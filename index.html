@@ -261,9 +261,9 @@ label{font-size:12px;color:var(--muted);font-weight:700;display:block}
 .picked b{font-size:17px}
 #toast{
   position:fixed;left:50%;transform:translateX(-50%);
-  bottom:calc(78px + env(safe-area-inset-bottom));
+  bottom:calc(150px + env(safe-area-inset-bottom));
   background:var(--text);color:var(--bg);padding:12px 16px;border-radius:14px;
-  display:none;z-index:80;max-width:min(92vw,420px);text-align:center;font-weight:700;
+  display:none;z-index:70;max-width:min(92vw,420px);text-align:center;font-weight:700;
   box-shadow:0 10px 30px rgba(0,0,0,.2);
 }
 dialog{
@@ -303,8 +303,112 @@ dialog .row{margin-bottom:6px}
 .bars .num{font-size:10px;color:var(--muted);font-weight:700}
 hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body.sheet-open{overflow:hidden}
+.screen-cover{
+  position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--text);
+  display:flex;flex-direction:column;width:100%;max-width:480px;margin:0 auto;
+}
+.screen-cover[hidden]{display:none !important}
+.sheet-top{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--card);
+}
+.sheet-top h2{flex:1;text-align:center;font-size:18px;margin:0;min-width:0}
+.mode-tabs{display:flex;gap:8px;padding:8px 16px 10px;background:var(--card)}
+.mode-tabs button{flex:1;background:var(--chip);color:var(--text);box-shadow:none;border-radius:12px;padding:10px 6px;font-size:14px}
+.mode-tabs button.on{background:var(--accent);color:#fff}
+.sheet-body{flex:1;overflow:auto;padding:8px 16px 12px;-webkit-overflow-scrolling:touch}
+.sheet-foot{
+  padding:8px 16px calc(12px + env(safe-area-inset-bottom));
+  background:var(--card);border-top:1px solid var(--line);
+}
+button.done-btn{width:100%;border-radius:16px;padding:16px;font-size:17px}
+.manual-link{width:100%;margin-top:8px}
+#camStage{
+  position:absolute;inset:0;z-index:8;background:#000;color:#fff;overflow:hidden;
+}
+#camStage[hidden]{display:none !important}
+#camVideo,#camStage #camReader,#camStage #camReader video{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;
+}
+#camReader{z-index:1}
+#camVideo{z-index:1}
+#camStage #qr-shaded-region{display:none !important}
+.cam-side{position:absolute;z-index:3;pointer-events:none}
+#camStage.is-barcode .cam-side{
+  background:rgba(0,0,0,.5);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.cam-frame{
+  position:absolute;z-index:4;pointer-events:none;
+  border:3px solid #fff;border-radius:22px;
+  box-shadow:0 0 0 1px rgba(0,0,0,.2);
+}
+.cam-topbar{
+  position:absolute;z-index:6;left:0;right:0;top:0;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:calc(10px + env(safe-area-inset-top)) 12px 10px;
+  background:linear-gradient(180deg,rgba(0,0,0,.55),transparent);
+}
+.cam-title{flex:1;text-align:center;font-weight:800;font-size:17px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+button.cam-icon{
+  width:44px;height:44px;padding:0;border-radius:50%;border:0;
+  background:rgba(0,0,0,.35);color:#fff;box-shadow:none;font-size:26px;line-height:1;
+}
+.cam-hint{
+  position:absolute;z-index:6;left:50%;transform:translateX(-50%);
+  width:min(320px,86vw);margin:0;text-align:center;color:#fff;
+  font-size:15px;font-weight:650;line-height:1.35;text-shadow:0 1px 3px rgba(0,0,0,.7);
+}
+.cam-controls{
+  position:absolute;z-index:6;left:0;right:0;bottom:0;
+  display:flex;align-items:flex-end;justify-content:space-between;
+  padding:12px 22px calc(18px + env(safe-area-inset-bottom));
+}
+button.cam-sidebtn,span.cam-sidebtn{
+  width:76px;min-height:64px;background:transparent;color:#fff;box-shadow:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;
+  font-size:13px;font-weight:750;padding:0;border:0;
+}
+button.cam-sidebtn svg{width:28px;height:28px}
+button.shutter{
+  width:76px;height:76px;border-radius:50%;padding:0;border:4px solid #fff;
+  background:transparent;box-shadow:none;display:grid;place-items:center;
+}
+button.shutter i{width:60px;height:60px;border-radius:50%;background:#fff;display:block}
+.cam-fallback{
+  position:absolute;z-index:5;left:24px;right:24px;top:38%;
+  background:rgba(20,24,28,.88);color:#fff;border-radius:18px;padding:18px;text-align:center;
+}
+.cam-fallback p{margin:0 0 12px}
+.cam-fallback button{width:100%}
+.meal-row{display:flex;gap:10px;align-items:flex-start;padding:12px 2px;border-top:1px solid var(--line);width:100%;background:transparent;color:var(--text);box-shadow:none;border-radius:0;text-align:left;font-weight:500}
+.meal-row:first-child{border-top:0}
+.meal-check{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--accent)}
+.edit-bar{
+  display:flex;gap:10px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));
+  background:var(--card);border-top:1px solid var(--line);
+}
+.edit-bar button{flex:1}
+.daypick{background:var(--field);border-radius:16px;padding:12px 14px;margin:4px 0 12px}
+.daypick b{display:block;font-size:18px}
+.daypick input{margin:8px 0 0;background:var(--card)}
+.copy-success{text-align:center;padding:28px 8px 12px}
+.copy-success .mark{
+  width:64px;height:64px;margin:0 auto 12px;border-radius:50%;
+  background:var(--accent-soft);color:var(--accent-dark);
+  display:grid;place-items:center;font-size:32px;font-weight:800;
+}
+.copy-success b{font-size:22px}
+.product-compact .product-top{align-items:center}
+.product-compact .nm{flex:1;min-width:0}
+.product-compact .nm b{display:block}
+.product-compact .brand{color:var(--muted);font-weight:650;font-size:13px}
+.icon-actions{display:flex;gap:6px;flex:none}
+.icon-actions button{padding:8px 10px;font-size:13px;border-radius:12px}
 @media(min-width:700px){
   dialog{margin:auto;border-radius:24px;width:min(520px,92vw)}
+  .screen-cover{left:50%;right:auto;transform:translateX(-50%);border-left:1px solid var(--line);border-right:1px solid var(--line)}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none !important;transition:none !important}
@@ -336,6 +440,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 </div>
 <section id="home">
 <input id="plateFile" type="file" accept="image/*" hidden>
+<input id="barcodeFile" type="file" accept="image/*" hidden>
 <div id="homeBody"></div>
 </section>
 <section id="catalog" hidden>
@@ -466,6 +571,63 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <button type="button" class="navbtn" data-tab="goals"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.2"/><path d="M5 19.2c1.4-3 3.6-4.4 7-4.4s5.6 1.4 7 4.4"/></svg></span>Профиль</button>
 </div>
 </nav>
+<div id="addSheet" class="screen-cover" hidden>
+<div class="sheet-top">
+<button type="button" class="icon-round" id="addSheetClose" aria-label="Закрыть">✕</button>
+<h2 id="addSheetTitle">Завтрак</h2>
+<span class="icon-round" style="visibility:hidden" aria-hidden="true"></span>
+</div>
+<div class="mode-tabs" id="addModes" role="tablist">
+<button type="button" data-mode="search" class="on" role="tab">Поиск</button>
+<button type="button" data-mode="camera" role="tab">Камера</button>
+<button type="button" data-mode="barcode" role="tab">Штрих-код</button>
+</div>
+<div class="sheet-body" id="addSearchPane">
+<input id="addQuery" placeholder="Что вы ели на завтрак?" autocomplete="off" enterkeyhint="search">
+<div class="prodlist" id="addList"></div>
+<button type="button" class="secondary manual-link" id="addManual">Добавить вручную</button>
+</div>
+<div class="sheet-body" id="addPortionPane" hidden></div>
+<div class="sheet-foot" id="addFoot"><button type="button" class="done-btn" id="addDone">Готово</button></div>
+<div id="camStage" hidden>
+<video id="camVideo" playsinline webkit-playsinline autoplay muted disablepictureinpicture></video>
+<div id="camReader"></div>
+<div id="camTop" class="cam-side"></div>
+<div id="camBottom" class="cam-side"></div>
+<div id="camLeft" class="cam-side"></div>
+<div id="camRight" class="cam-side"></div>
+<div id="camFrame" class="cam-frame"></div>
+<div class="cam-topbar">
+<button type="button" class="cam-icon" id="camBack" aria-label="Назад">‹</button>
+<div class="cam-title" id="camTitle">Завтрак</div>
+<button type="button" class="cam-icon" id="camClose" aria-label="Закрыть" hidden>✕</button>
+</div>
+<p class="cam-hint" id="camHint">Убедитесь, что блюдо хорошо освещено и полностью в кадре.</p>
+<div class="cam-controls" id="camControls">
+<button type="button" class="cam-sidebtn" id="camGallery" aria-label="Фото"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.4"/><path d="M21 16l-5-5-9 8"/></svg><span>Фото</span></button>
+<button type="button" class="shutter" id="camShutter" aria-label="Снять"><i></i></button>
+<button type="button" class="cam-sidebtn" id="camTorch" hidden aria-label="Вспышка"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>Вспышка</span></button>
+<span class="cam-sidebtn" id="camTorchSpacer" aria-hidden="true"></span>
+</div>
+<div class="cam-fallback" id="camFallback" hidden>
+<p id="camFallbackText">Камера недоступна.</p>
+<button type="button" id="camFallbackPick">Выбрать фото</button>
+</div>
+</div>
+</div>
+<div id="mealSheet" class="screen-cover" hidden>
+<div class="sheet-top">
+<button type="button" class="icon-round" id="mealBack" aria-label="Назад">‹</button>
+<h2 id="mealSheetTitle">Завтрак</h2>
+<button type="button" class="icon-round" id="mealEditBtn" aria-label="Редактировать"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8.2 15.8l.9-3.1 6.2-6.2 2.2 2.2-6.2 6.2-3.1.9z"/></svg></button>
+<button type="button" class="textbtn" id="mealSelectAll" hidden>Выбрать все</button>
+</div>
+<div class="sheet-body" id="mealSheetBody"></div>
+<div class="edit-bar" id="mealEditBar" hidden>
+<button type="button" class="danger" id="mealDeleteBtn">Удалить</button>
+<button type="button" id="mealCopyBtn">Копировать</button>
+</div>
+</div>
 <div id="toast"></div>
 <dialog id="dlg">
 <div class="row"><h2 id="dlgTitle">Добавить</h2><button type="button" class="icon-round" onclick="document.getElementById('dlg').close()" aria-label="Закрыть">✕</button></div>
@@ -484,6 +646,25 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <dialog id="calDlg">
 <div class="row"><h2>Календарь</h2><button type="button" class="icon-round" onclick="document.getElementById('calDlg').close()" aria-label="Закрыть">✕</button></div>
 <div id="calBody"></div>
+</dialog>
+<dialog id="copySheet">
+<div class="row"><h2>Копировать</h2><button type="button" class="icon-round" id="copyClose" aria-label="Закрыть">✕</button></div>
+<div id="copyForm">
+<p class="small">КБЖУ, граммы и партия копируются как в записях и заново не считаются.</p>
+<label for="copyDate">На какой день скопировать?</label>
+<div class="daypick">
+<b id="copyDayLabel">Сегодня</b>
+<input id="copyDate" type="date">
+</div>
+<label for="copyMeal">Приём пищи</label>
+<select id="copyMeal"></select>
+<button type="button" class="done-btn" id="copyConfirm">Копировать</button>
+</div>
+<div id="copySuccess" class="copy-success" hidden>
+<div class="mark" aria-hidden="true">✓</div>
+<b>Скопировано</b>
+<button type="button" class="done-btn" id="copySuccessClose" style="margin-top:18px">Готово</button>
+</div>
 </dialog>
 <script>
 /* ============ БАЗА ============ */
@@ -532,6 +713,57 @@ const kcal=g=>g.p*4+g.c*4+g.f*9;
 const isoDate=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>isoDate(new Date());
 const shiftIso=(iso,n)=>{ const d=new Date(iso+'T00:00:00'); d.setDate(d.getDate()+n); return isoDate(d); };
+function dayChoiceLabel(iso, todayIso){
+  if(!iso||!todayIso) return iso||'';
+  if(iso===todayIso) return 'Сегодня';
+  const d=new Date(iso+'T00:00:00');
+  const t=new Date(todayIso+'T00:00:00');
+  const diff=Math.round((d-t)/86400000);
+  if(diff===1) return 'Завтра';
+  if(diff===-1) return 'Вчера';
+  return d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+}
+function cloneEntriesForCopy(rows, opts){
+  const o=opts||{};
+  const now=o.now||Date.now();
+  const ids=Array.isArray(o.ids)?o.ids:[];
+  return (rows||[]).map((x,i)=>{
+    const copy={...x};
+    copy.id=ids[i]||'';
+    copy.date=o.date;
+    if(o.meal) copy.meal=o.meal;
+    copy.profileId=o.profileId;
+    copy.u=now+i;
+    return copy;
+  });
+}
+function catalogFacts(product){
+  const src=product||{};
+  return {name:src.name||'',brand:src.brand||'',k:src.k||0,p:src.p||0,f:src.f||0,c:src.c||0};
+}
+function buildFoodEntry(spec){
+  const s=spec||{};
+  const g=Math.max(0,Number(s.grams)||0);
+  const factor=g/100;
+  const base={id:s.id,profileId:s.profileId,meal:s.meal,date:s.date,grams:g};
+  if(s.mode==='prod' && s.product && s.en){
+    const en=s.en, p=s.product;
+    return Object.assign(base,{productId:p.id,name:p.name,kcal:en.k*factor,p:en.p*factor,f:en.f*factor,c:en.c*factor,fromBatch:!!en.fromBatch,batchId:en.batch?en.batch.id:null,batchDate:en.batch?en.batch.date:null});
+  }
+  if(s.mode==='ref' && s.ref){
+    const ref=s.ref;
+    return Object.assign(base,{productId:null,refId:ref.id,name:ref.name,kcal:ref.k*factor,p:ref.p*factor,f:ref.f*factor,c:ref.c*factor,k100:ref.k,p100:ref.p,f100:ref.f,c100:ref.c,fromBatch:false,batchId:null,batchDate:null});
+  }
+  if(s.mode==='snap' && s.snap){
+    const snap=s.snap;
+    return Object.assign(base,{productId:null,refId:s.refId||null,name:snap.name,kcal:snap.k*factor,p:snap.p*factor,f:snap.f*factor,c:snap.c*factor,k100:snap.k,p100:snap.p,f100:snap.f,c100:snap.c,fromBatch:false,batchId:null,batchDate:null});
+  }
+  if(s.mode==='barcode' && s.info){
+    const info=s.info;
+    return Object.assign(base,{productId:null,name:info.name,barcode:info.code||'',kcal:(Number(info.k)||0)*factor,p:(Number(info.p)||0)*factor,f:(Number(info.f)||0)*factor,c:(Number(info.c)||0)*factor,k100:Number(info.k)||0,p100:Number(info.p)||0,f100:Number(info.f)||0,c100:Number(info.c)||0,fromBatch:false,batchId:null,batchDate:null});
+  }
+  return null;
+}
 function pushTomb(key,id){
   if(!id) return;
   if(!Array.isArray(db[key])) db[key]=[];
@@ -1039,7 +1271,6 @@ function renderHome(){
   const mealsHTML=mealNamesForDay().map(m=>{
     const arr=rowsForMeal(m), t=sum(arr);
     const style=MEAL_ICON[m]||['#F3F5F8','#5C6B7A','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 3v8a3 3 0 0 0 6 0V3M6 6h6M16 3v18"/></svg>'];
-    const collapsed=!!db.settings.collapsed[m];
     const entries=arr.map(x=>{
       const badge=x.fromBatch?' <span class="pill batch">партия</span>':'';
       const batchNote=x.batchDate?' · партия '+esc(x.batchDate):'';
@@ -1058,18 +1289,17 @@ function renderHome(){
         </div>
       </div>`;
     }).join('');
-    return `<article class="meal-card${collapsed?' collapsed':''}">
+    return `<article class="meal-card">
       <div class="meal-h">
         <div class="meal-ico" style="background:${style[0]};color:${style[1]}">${style[2]}</div>
-        <button type="button" class="entry-main meal-titles" onclick="toggleMeal('${jsStr(m)}')">
+        <button type="button" class="entry-main meal-titles" onclick="openMealDetail('${jsStr(m)}')">
           <h3>${esc(m)}</h3>
           <div class="meal-sub">${fmt(t.k)} ккал${arr.length?` · ${arr.length} ${plural(arr.length,'запись','записи','записей')}`:''}</div>
         </button>
-        <button type="button" class="plus" onclick="openAdd('${jsStr(m)}')" aria-label="Добавить в ${esc(m)}">${PLUS_SVG}</button>
+        <button type="button" class="plus" onclick="openAddSheet('${jsStr(m)}')" aria-label="Добавить в ${esc(m)}">${PLUS_SVG}</button>
       </div>
       <div class="meal-tools">
         <button type="button" class="secondary" onclick="copyMealFrom(shiftIso(today(),-1),'${jsStr(m)}')">Как вчера</button>
-        <button type="button" class="secondary" onclick="openPlate('${jsStr(m)}')">Фото</button>
       </div>
       <div class="entries">${entries||'<div class="empty-meal">Нажмите +, чтобы добавить еду</div>'}</div>
     </article>`;
@@ -1097,7 +1327,7 @@ function renderHome(){
     <div class="macro-card">${macroHTML}</div>
     <div class="quick-row">
       <button type="button" class="secondary" onclick="openRepeat()">Повторить день</button>
-      <button type="button" class="secondary" onclick="openPlate()">Фото тарелки</button>
+      <button type="button" class="secondary" onclick="openAddSheet(suggestMeal(),'camera')">Фото тарелки</button>
     </div>
     <div class="water-card">
       <div><div class="small">Вода</div><b>${water}</b> <span class="small">${plural(water,'стакан','стакана','стаканов')}</span></div>
@@ -1109,6 +1339,13 @@ function renderHome(){
     ${mealsHTML}`;
 }
 function toggleMeal(m){ db.settings.collapsed[m]=!db.settings.collapsed[m]; save(); renderHome(); }
+function suggestMeal(){
+  const h=new Date().getHours();
+  if(h<11) return 'Завтрак';
+  if(h<16) return 'Обед';
+  if(h<21) return 'Ужин';
+  return 'Перекус';
+}
 function addWater(n){
   const p=db.activeProfile;
   db.water[p]=db.water[p]||{};
@@ -1164,7 +1401,7 @@ function openDishAdd(dishId,entry=null,presetMeal=null){
   $('dlgTitle').textContent=entry?'Изменить блюдо в дневнике':'Добавить блюдо в дневник';
   $('dlgBody').innerHTML=`<form id="daf"><b>${esc(d.name)}</b><div class="small" style="margin:5px 0 12px">${fmt(n.k)} ккал · Б ${fmt(n.p)} · Ж ${fmt(n.f)} · У ${fmt(n.c)} на 100 г</div><label>Приём пищи</label><select name="meal">${mealOptions.map(x=>`<option ${x===mealInit?'selected':''}>${esc(x)}</option>`).join('')}</select><div class="formgrid keep2"><div><label>Вес порции, г</label><input name="grams" type="number" min="0.1" step=".1" inputmode="decimal" value="${entry?.grams||100}" required></div><div><label>Дата</label><input name="date" type="date" value="${initDate}" required></div></div><div class="small" id="dishDiaryPreview" style="font-size:14px;margin:6px 0"></div><button type="submit">Сохранить запись</button></form>`;
   const form=$('daf'); const preview=()=>{const g=num(form.grams.value)/100; $('dishDiaryPreview').textContent=`${fmt(n.k*g)} ккал · Б ${fmt(n.p*g)} · Ж ${fmt(n.f*g)} · У ${fmt(n.c*g)} на порцию`;}; form.grams.oninput=preview; preview();
-  form.onsubmit=e=>{e.preventDefault(); const x=new FormData(form),g=num(x.get('grams')),f=g/100; const obj={...(entry||{}),id:entry?.id||uid(),profileId:db.activeProfile,dishId:d.id,name:d.name,meal:x.get('meal'),date:x.get('date'),grams:g,kcal:n.k*f,p:n.p*f,f:n.f*f,c:n.c*f,u:Date.now()}; if(entry) db.diary=db.diary.map(y=>y.id===entry.id?obj:y); else db.diary.push(obj); save(); $('dlg').close(); if(obj.date===currentDay)renderHome(); toast('Блюдо добавлено в дневник');};
+  form.onsubmit=e=>{e.preventDefault(); const x=new FormData(form),g=num(x.get('grams')),f=g/100; const obj={...(entry||{}),id:entry?.id||uid(),profileId:db.activeProfile,dishId:d.id,name:d.name,meal:x.get('meal'),date:x.get('date'),grams:g,kcal:n.k*f,p:n.p*f,f:n.f*f,c:n.c*f,u:Date.now()}; if(entry) db.diary=db.diary.map(y=>y.id===entry.id?obj:y); else db.diary.push(obj); save(); $('dlg').close(); if(obj.date===currentDay)renderHome(); if($('mealSheet') && !$('mealSheet').hidden) renderMealDetail(); toast('Блюдо добавлено в дневник');};
   $('dlg').showModal();
 }
 
@@ -1221,10 +1458,7 @@ function refCard(f){
   const addBtn=linked
     ? `<button type="button" class="secondary" disabled>В каталоге</button>`
     : `<button type="button" class="secondary" onclick="catalogAddRef('${jsStr(f.id)}')">В каталог</button>`;
-  const plus=linked
-    ? `<button type="button" class="secondary" onclick="openAdd('Завтрак',null,'${jsStr(linked.id)}')">В дневник</button>`
-    : `<button type="button" class="secondary" onclick="openAdd('Завтрак',null,'ref:${jsStr(f.id)}')">В дневник</button>`;
-  return `<div class="product"><div class="product-top"><div style="flex:1"><b>${esc(f.name)}</b> <span class="pill ref">из справочника</span><div class="small">${esc(f.category)} · ${esc(f.state)} · ${nut}</div></div></div><div class="actions">${addBtn}${plus}</div></div>`;
+  return `<div class="product product-compact"><div class="product-top"><div class="nm"><b>${esc(f.name)}</b><div class="small">${nut}</div></div>${addBtn}</div></div>`;
 }
 function catalogAddRef(id){
   loadRef().then(()=>{
@@ -1247,21 +1481,10 @@ function renderCatalog(){
     return ok && (!cat||p.category===cat) && (!st||p.state===st);
   });
   $('products').innerHTML=arr.map(p=>{
-    const b=activeBatch(p);
-    const nut=b?`${fmt(b.k)} ккал · Б ${fmt(b.p)} · Ж ${fmt(b.f)} · У ${fmt(b.c)} на 100 г готового`:`${fmt(p.k)} ккал · Б ${fmt(p.p)} · Ж ${fmt(p.f)} · У ${fmt(p.c)} на 100 г`;
-    const badge=b?`<span class="pill batch">по партии от ${esc(b.date)}</span>`:'';
-    const batchesInfo=b?`<div class="small">выход ×${fmt(b.cookedGrams/b.rawGrams)} (${fmt(b.rawGrams)} г → ${fmt(b.cookedGrams)} г)</div>`:'';
-    const batchesCount=(p.batches||[]).length;
-    return `<div class="product"><div class="product-top"><div style="flex:1">
-      <b>${esc(p.name)}</b> ${p.brand?'<span class="pill">'+esc(p.brand)+'</span>':''} ${badge}
-      <div class="small">${esc(p.category)} · ${esc(p.state)} · ${nut}</div>
-      ${batchesInfo}
-    </div></div><div class="actions">
-      <button type="button" class="secondary" title="Партии" onclick="openBatches('${jsStr(p.id)}')">Партии (${batchesCount})</button>
-      <button type="button" class="secondary" title="Добавить в дневник" onclick="openAdd('Завтрак',null,'${jsStr(p.id)}')">В дневник</button>
-      <button type="button" class="secondary" onclick="editProduct('${jsStr(p.id)}')">Изм.</button>
-      <button type="button" class="danger" onclick="delProduct('${jsStr(p.id)}')">×</button>
-    </div></div>`;
+    const facts=catalogFacts(p);
+    const nut=`${fmt(facts.k)} ккал · Б ${fmt(facts.p)} · Ж ${fmt(facts.f)} · У ${fmt(facts.c)} на 100 г`;
+    const brand=facts.brand?`<div class="brand">${esc(facts.brand)}</div>`:'';
+    return `<div class="product product-compact"><div class="product-top"><div class="nm"><b>${esc(facts.name)}</b>${brand}<div class="small">${nut}</div></div><div class="icon-actions"><button type="button" class="secondary" onclick="editProduct('${jsStr(p.id)}')">Изм.</button><button type="button" class="danger" aria-label="Удалить" onclick="delProduct('${jsStr(p.id)}')">×</button></div></div></div>`;
   }).join('')||(q?'<div class="empty">В моём каталоге ничего не найдено</div>':'<div class="empty">Каталог пуст</div>');
   const box=$('refProducts');
   if(!box) return;
@@ -1285,6 +1508,7 @@ function renderCatalog(){
 let barcodeScanner=null;
 let barcodeNative=null;
 let barcodeFound=false;
+let barcodeTarget='form';
 const BARCODE_CACHE_KEY='kbzhu_barcode_v1';
 
 function productForm(p={}){
@@ -1341,7 +1565,9 @@ function productForm(p={}){
     if(dup && !confirm('Похожий продукт уже есть: «'+dup.name+'». Всё равно сохранить?')) return;
     if(p.id) db.products=db.products.map(x=>x.id===p.id?obj:x);
     else db.products.push(obj);
-    save(); $('dlg').close(); renderCatalog(); toast('Продукт сохранён');
+    save(); $('dlg').close(); renderCatalog(); renderBatchesPage();
+    if(typeof drawAddList==='function' && $('addSheet') && !$('addSheet').hidden) drawAddList();
+    toast('Продукт сохранён');
   };
   $('dlg').showModal();
 }
@@ -1409,9 +1635,16 @@ async function stopBarcodeScanner(){
 function acceptBarcode(code, cameraMs){
   if(barcodeFound||!isRetailBarcode(code)) return;
   barcodeFound=true;
+  const target=barcodeTarget;
   const status=$('barcodeStatus');
   if(status) status.textContent='Штрихкод '+barcodeDigits(code)+' прочитан.';
-  stopBarcodeScanner().then(()=>lookupBarcode(code, {cameraMs}));
+  if(target==='meal'){
+    const hint=$('camHint');
+    if(hint) hint.textContent='Штрихкод прочитан. Ищу продукт…';
+    lookupBarcode(code, {cameraMs, target});
+    return;
+  }
+  stopBarcodeScanner().then(()=>lookupBarcode(code, {cameraMs, target:'form'}));
 }
 async function startNativeBarcode(reader, status, formats, t0){
   const stream=await navigator.mediaDevices.getUserMedia({
@@ -1487,6 +1720,7 @@ async function startBarcodeScanner(){
   const panel=$('barcodePanel'), status=$('barcodeStatus');
   if(!panel||!status) return;
   barcodeFound=false;
+  barcodeTarget='form';
   panel.hidden=false;
   status.textContent='Открываю камеру…';
   const t0=performance.now();
@@ -1571,29 +1805,36 @@ async function lookupBarcode(code, meta){
   const digits=barcodeDigits(code);
   const cameraMs=meta&&meta.cameraMs;
   const camNote=cameraMs!=null?' Камера '+cameraMs+' мс.':'';
+  const forMeal=!!(meta&&meta.target==='meal');
   const status=$('ocrStatus');
   const started=performance.now();
-  const finish=(note)=>fillBarcodeForm({code:digits}, note);
+  const give=(info, note, product)=>{
+    if(forMeal) deliverBarcodeToMeal(info, note, product||null);
+    else fillBarcodeForm(info, note);
+  };
+  const finish=(note)=>give({code:digits}, note, null);
   const local=findCatalogByBarcode(digits);
   if(local){
     const ms=Math.round(performance.now()-started);
-    fillBarcodeForm(infoFromCatalog(local, digits), 'Уже в каталоге, сеть не нужна ('+ms+' мс).'+camNote+' Проверьте и сохраните.');
+    give(infoFromCatalog(local, digits), 'Уже в каталоге, сеть не нужна ('+ms+' мс).'+camNote+' Проверьте и сохраните.', local);
     return;
   }
   const cached=readBarcodeCache()[digits] || barcodeAliases(digits).map(k=>readBarcodeCache()[k]).find(Boolean);
   if(cached){
     const ms=Math.round(performance.now()-started);
-    fillBarcodeForm({...cached, code:digits}, 'Нашёл на этом телефоне ('+ms+' мс).'+camNote+' Проверьте поля.');
+    give({...cached, code:digits}, 'Нашёл на этом телефоне ('+ms+' мс).'+camNote+' Проверьте поля.', null);
     return;
   }
+  if(forMeal){ const hint=$('camHint'); if(hint) hint.textContent='Ищу продукт…'; }
   if(status) status.textContent='Спрашиваю семейный кэш…'+camNote;
   const family=await familyBarcode(digits);
   if(family&&family.hit&&family.product){
     writeBarcodeCache(digits, family.product);
     const ms=Math.round(performance.now()-started);
-    fillBarcodeForm({...family.product, code:digits}, 'Нашёл у семьи ('+ms+' мс).'+camNote+' Проверьте поля.');
+    give({...family.product, code:digits}, 'Нашёл у семьи ('+ms+' мс).'+camNote+' Проверьте поля.', null);
     return;
   }
+  if(forMeal){ const hint=$('camHint'); if(hint) hint.textContent='Ищу в Open Food Facts…'; }
   if(status) status.textContent='Ищу в Open Food Facts…'+camNote;
   const ctrl=new AbortController();
   const timer=setTimeout(()=>ctrl.abort(), 5000);
@@ -1605,7 +1846,7 @@ async function lookupBarcode(code, meta){
     const ms=Math.round(performance.now()-started);
     if(!j.product || j.status===0){
       finish('Продукт не найден ('+ms+' мс). Заполните поля вручную.');
-      const f=$('pf'); if(f) f.barcode.value=digits;
+      if(!forMeal){ const f=$('pf'); if(f) f.barcode.value=digits; }
       return;
     }
     const product=j.product, n=product.nutriments||{};
@@ -1618,14 +1859,16 @@ async function lookupBarcode(code, meta){
       k:kcal, p:n.proteins_100g, f:n.fat_100g, c:n.carbohydrates_100g
     };
     writeBarcodeCache(digits, info);
-    fillBarcodeForm(info, 'Open Food Facts ответил за '+ms+' мс.'+camNote+' Проверьте и сохраните.');
+    give(info, 'Open Food Facts ответил за '+ms+' мс.'+camNote+' Проверьте и сохраните.', null);
     familyBarcode(digits, info);
   }catch(err){
     console.error('barcode lookup',err);
-    const f=$('pf'); if(f) f.barcode.value=digits;
-    if(status) status.textContent=err&&err.name==='AbortError'
+    const fail=err&&err.name==='AbortError'
       ? 'Open Food Facts не ответил за 5 с. Заполните поля вручную.'
       : 'Не удалось найти продукт по штрихкоду. Заполните поля вручную.';
+    if(forMeal){ finish(fail); return; }
+    const f=$('pf'); if(f) f.barcode.value=digits;
+    if(status) status.textContent=fail;
   }finally{ clearTimeout(timer); }
 }
 
@@ -1968,7 +2211,8 @@ function openAdd(meal='Завтрак',entry=null,preselect=null){
   $('af').onsubmit=e=>{
     e.preventDefault();
     const d=Object.fromEntries(new FormData(e.target));
-    const g=num(d.grams), factor=g/100;
+    const g=num(d.grams);
+    const specBase={grams:g,meal:d.meal,date:d.date,id:entry?.id||uid(),profileId:entry?.profileId||db.activeProfile};
     let obj;
     if(mode==='ref'){
       const ref=refById(currentRef); if(!ref){ toast('Выберите продукт'); return; }
@@ -1978,24 +2222,21 @@ function openAdd(meal='Завтрак',entry=null,preselect=null){
         if(added.status==='created') product=added.product;
         else if(added.status==='name') toast('В каталоге уже есть «'+added.product.name+'». В дневник записан справочник.');
       }
-      if(product){
-        const en=effectiveNutrition(product);
-        obj={id:entry?.id||uid(),profileId:db.activeProfile,productId:product.id,name:product.name,meal:d.meal,date:d.date,grams:g,kcal:en.k*factor,p:en.p*factor,f:en.f*factor,c:en.c*factor,fromBatch:en.fromBatch,batchId:en.batch?.id||null,batchDate:en.batch?.date||null};
-      }else{
-        obj={id:entry?.id||uid(),profileId:db.activeProfile,productId:null,refId:ref.id,name:ref.name,meal:d.meal,date:d.date,grams:g,kcal:ref.k*factor,p:ref.p*factor,f:ref.f*factor,c:ref.c*factor,k100:ref.k,p100:ref.p,f100:ref.f,c100:ref.c,fromBatch:false,batchId:null,batchDate:null};
-      }
+      if(product) obj=buildFoodEntry({...specBase,mode:'prod',product,en:effectiveNutrition(product)});
+      else obj=buildFoodEntry({...specBase,mode:'ref',ref});
     }else if(mode==='snap' && snap){
-      obj={id:entry.id,profileId:entry.profileId||db.activeProfile,productId:null,refId:entry.refId||null,name:snap.name,meal:d.meal,date:d.date,grams:g,kcal:snap.k*factor,p:snap.p*factor,f:snap.f*factor,c:snap.c*factor,k100:snap.k,p100:snap.p,f100:snap.f,c100:snap.c,fromBatch:false,batchId:null,batchDate:null};
+      obj=buildFoodEntry({...specBase,id:entry.id,profileId:entry.profileId||db.activeProfile,mode:'snap',snap,refId:entry.refId||null});
     }else{
       const p=db.products.find(x=>x.id===sel.value); if(!p){ toast('Выберите продукт'); return; }
-      const en=effectiveNutrition(p);
-      obj={id:entry?.id||uid(),profileId:db.activeProfile,productId:p.id,name:p.name,meal:d.meal,date:d.date,grams:g,kcal:en.k*factor,p:en.p*factor,f:en.f*factor,c:en.c*factor,fromBatch:en.fromBatch,batchId:en.batch?.id||null,batchDate:en.batch?.date||null};
+      obj=buildFoodEntry({...specBase,mode:'prod',product:p,en:effectiveNutrition(p)});
     }
+    if(!obj){ toast('Выберите продукт'); return; }
     obj.u=Date.now();
     if(entry) db.diary=db.diary.map(x=>x.id===entry.id?obj:x);
     else db.diary.push(obj);
     save(); $('dlg').close();
     if(d.date===currentDay) renderHome();
+    if($('mealSheet') && !$('mealSheet').hidden) renderMealDetail();
     renderCatalog();
     if($('batches') && !$('batches').hidden) renderBatchesPage();
     toast('Запись сохранена');
@@ -2008,7 +2249,7 @@ function delEntry(id){
   if(!confirm('Удалить запись?')) return;
   pushTomb('diaryTomb', id);
   db.diary=db.diary.filter(y=>y.id!==id);
-  save(); renderHome(); toast('Удалено');
+  save(); renderHome(); if($('mealSheet') && !$('mealSheet').hidden) renderMealDetail(); toast('Удалено');
 }
 function duplicateEntry(id){
   const x=db.diary.find(y=>y.id===id); if(!x) return;
@@ -2281,7 +2522,8 @@ function resetAll(){
 function copyEntries(rows){
   if(!rows.length){ toast('Нечего копировать'); return; }
   const target=today(), now=Date.now();
-  rows.forEach((x,i)=>db.diary.push({...x,id:uid(),date:target,profileId:db.activeProfile,u:now+i}));
+  const copies=cloneEntriesForCopy(rows, {date:target, profileId:db.activeProfile, now, ids:rows.map(()=>uid())});
+  copies.forEach(x=>db.diary.push(x));
   save();
   if($('dlg').open) $('dlg').close();
   setDay(target);
@@ -2328,7 +2570,7 @@ function openCustomEntry(entry){
     const g=num(d.grams)||1, ratio=g/100, k=num(d.k), p=num(d.p), fat=num(d.f), c=num(d.c);
     const obj={...entry,name:d.name.trim(),meal:d.meal,date:d.date,grams:g,kcal:k*ratio,p:p*ratio,f:fat*ratio,c:c*ratio,per100:{k,p,f:fat,c},u:Date.now()};
     db.diary=db.diary.map(x=>x.id===entry.id?obj:x);
-    save(); $('dlg').close(); renderHome(); toast('Запись сохранена');
+    save(); $('dlg').close(); renderHome(); if($('mealSheet') && !$('mealSheet').hidden) renderMealDetail(); toast('Запись сохранена');
   };
   showDlg();
 }
@@ -2487,6 +2729,627 @@ function renderCalendar(year, month){
   $('calBody').innerHTML=html;
 }
 
+/* ============ ДОБАВЛЕНИЕ: ЛИСТ КАК В YAZIO ============ */
+let addMeal='Завтрак';
+let portion=null;
+let camStream=null;
+let camKind='';
+let camGen=0;
+let camDetectTimer=0;
+let camDetectStop=true;
+let camTorchOn=false;
+let mealDetailName='';
+let mealEditing=false;
+let mealSelected=new Set();
+
+function sheetLock(on){
+  const any=on || ($('addSheet')&&!$('addSheet').hidden) || ($('mealSheet')&&!$('mealSheet').hidden);
+  document.body.classList.toggle('sheet-open', !!any);
+}
+function openAddSheet(meal, mode){
+  addMeal=(meal&&String(meal))||'Завтрак';
+  plateMeal=addMeal;
+  portion=null;
+  const title=$('addSheetTitle'); if(title) title.textContent=addMeal;
+  const q=$('addQuery');
+  if(q){ q.value=''; q.placeholder='Что вы ели на '+addMeal.toLowerCase()+'?'; }
+  $('addSheet').hidden=false;
+  sheetLock(true);
+  showAddMode(mode||'search');
+  if((mode||'search')==='search') drawAddList();
+}
+function closeAddSheet(){
+  stopCam();
+  $('addSheet').hidden=true;
+  sheetLock(false);
+  renderHome();
+}
+function showAddMode(mode){
+  document.querySelectorAll('#addModes button').forEach(b=>b.classList.toggle('on', b.dataset.mode===(mode==='photo'?'camera':mode)));
+  if(mode==='camera'||mode==='photo'){ startCam('photo'); return; }
+  if(mode==='barcode'){ startCam('barcode'); return; }
+  stopCam();
+  $('camStage').hidden=true;
+  $('addModes').hidden=false;
+  $('addSearchPane').hidden=false;
+  $('addPortionPane').hidden=true;
+  $('addFoot').hidden=false;
+  $('addSheetTitle').textContent=addMeal;
+}
+function hideCamToSearch(){
+  stopCam();
+  const stage=$('camStage'); if(stage) stage.hidden=true;
+  const modes=$('addModes'); if(modes) modes.hidden=false;
+  document.querySelectorAll('#addModes button').forEach(b=>b.classList.toggle('on', b.dataset.mode==='search'));
+  const inPortion=!!portion;
+  $('addSearchPane').hidden=inPortion;
+  $('addPortionPane').hidden=!inPortion;
+  $('addFoot').hidden=inPortion;
+  $('addSheetTitle').textContent=inPortion?'Порция':addMeal;
+}
+function showPortionChrome(){
+  stopCam();
+  $('camStage').hidden=true;
+  $('addModes').hidden=true;
+  $('addSearchPane').hidden=true;
+  $('addPortionPane').hidden=false;
+  $('addFoot').hidden=true;
+  $('addSheetTitle').textContent='Порция';
+}
+function paintCamChrome(kind){
+  const stage=$('camStage');
+  stage.classList.toggle('is-barcode', kind==='barcode');
+  stage.classList.toggle('is-photo', kind==='photo');
+  $('camBack').hidden=kind==='barcode';
+  $('camClose').hidden=kind!=='barcode';
+  $('camTitle').textContent=kind==='barcode'?'Сканировать штрих-код':addMeal;
+  $('camHint').textContent=kind==='barcode'
+    ? 'Держите штрих-код в кадре, чтобы просканировать его.'
+    : 'Убедитесь, что блюдо хорошо освещено и полностью в кадре.';
+  $('camControls').hidden=kind!=='photo';
+  $('camFallback').hidden=true;
+  if($('camTorch')) $('camTorch').hidden=true;
+  if($('camTorchSpacer')) $('camTorchSpacer').hidden=false;
+  const label=$('camTorch')&&$('camTorch').querySelector('span');
+  if(label) label.textContent='Вспышка';
+  camTorchOn=false;
+}
+function layoutCamFrame(){
+  const stage=$('camStage');
+  if(!stage||stage.hidden) return;
+  const w=stage.clientWidth, h=stage.clientHeight;
+  if(!w||!h) return;
+  const size=Math.round(Math.min(w*0.78, h*0.46, 340));
+  const left=Math.round((w-size)/2);
+  const top=Math.round(Math.max(96, h*0.2));
+  const frame=$('camFrame');
+  frame.style.width=size+'px';
+  frame.style.height=size+'px';
+  frame.style.left=left+'px';
+  frame.style.top=top+'px';
+  $('camTop').style.cssText='left:0;right:0;top:0;height:'+top+'px';
+  $('camBottom').style.cssText='left:0;right:0;top:'+(top+size)+'px;bottom:0';
+  $('camLeft').style.cssText='left:0;width:'+left+'px;top:'+top+'px;height:'+size+'px';
+  $('camRight').style.cssText='left:'+(left+size)+'px;right:0;top:'+top+'px;height:'+size+'px';
+  $('camHint').style.top=(top+size+14)+'px';
+}
+function releaseCamTracks(){
+  camDetectStop=true;
+  if(camDetectTimer) cancelAnimationFrame(camDetectTimer);
+  camDetectTimer=0;
+  if(camStream){
+    try{ camStream.getTracks().forEach(t=>t.stop()); }catch(e){}
+    camStream=null;
+  }
+  const video=$('camVideo');
+  if(video) video.srcObject=null;
+  camTorchOn=false;
+  if(barcodeScanner){
+    const old=barcodeScanner;
+    barcodeScanner=null;
+    Promise.resolve().then(()=>old.stop()).catch(()=>{}).then(()=>{ try{ old.clear(); }catch(e){} });
+  }
+}
+function stopCam(){
+  camGen++;
+  releaseCamTracks();
+  camKind='';
+}
+function showCamFallback(kind, err){
+  releaseCamTracks();
+  camKind=kind;
+  const box=$('camFallback');
+  if(!box) return;
+  const denied=err && (err.name==='NotAllowedError' || err.name==='PermissionDeniedError' || err.name==='SecurityError');
+  $('camFallbackText').textContent=denied
+    ? 'Нет доступа к камере. Можно выбрать снимок из галереи.'
+    : 'Камера не открылась. Можно выбрать снимок из галереи.';
+  $('camFallbackPick').textContent=kind==='barcode'?'Выбрать снимок штрих-кода':'Выбрать фото';
+  box.hidden=false;
+  $('camControls').hidden=true;
+  layoutCamFrame();
+}
+function refreshTorch(track){
+  const caps=track&&track.getCapabilities?track.getCapabilities():{};
+  const ok=!!(caps&&caps.torch)&&camKind==='photo';
+  if($('camTorch')) $('camTorch').hidden=!ok;
+  if($('camTorchSpacer')) $('camTorchSpacer').hidden=ok;
+}
+async function toggleCamTorch(){
+  const track=camStream&&camStream.getVideoTracks()[0];
+  if(!track) return;
+  const next=!camTorchOn;
+  try{
+    await track.applyConstraints({advanced:[{torch:next}]});
+    camTorchOn=next;
+    const label=$('camTorch')&&$('camTorch').querySelector('span');
+    if(label) label.textContent=next?'Выкл':'Вспышка';
+  }catch(e){ console.warn('torch', e); }
+}
+function attachCamVideo(stream){
+  camStream=stream;
+  const video=$('camVideo');
+  video.hidden=false;
+  video.setAttribute('playsinline','');
+  video.setAttribute('webkit-playsinline','');
+  video.muted=true;
+  video.autoplay=true;
+  video.playsInline=true;
+  video.srcObject=stream;
+  return video.play().catch(e=>{ console.warn('play', e); });
+}
+function runCamDetector(video){
+  let detector;
+  try{ detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']}); }
+  catch(e){ console.warn('detector', e); showCamFallback('barcode'); return; }
+  camDetectStop=false;
+  barcodeFound=false;
+  barcodeTarget='meal';
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  let busy=false, last=0;
+  const tick=async (now)=>{
+    if(camDetectStop||barcodeFound||camKind!=='barcode') return;
+    if(!busy && now-last>80 && video.readyState>=2 && video.videoWidth){
+      busy=true; last=now;
+      try{
+        const vw=video.videoWidth, vh=video.videoHeight;
+        const side=Math.max(1, Math.floor(Math.min(vw,vh)*0.72));
+        canvas.width=side; canvas.height=side;
+        ctx.drawImage(video, Math.floor((vw-side)/2), Math.floor((vh-side)/2), side, side, 0, 0, side, side);
+        const codes=await detector.detect(canvas);
+        const hit=(codes||[]).map(c=>c.rawValue).find(isRetailBarcode);
+        if(hit && !camDetectStop && !barcodeFound){ acceptBarcode(hit, null); return; }
+      }catch(e){ console.warn('cam detect', e); }
+      busy=false;
+    }
+    if(!camDetectStop) camDetectTimer=requestAnimationFrame(tick);
+  };
+  camDetectTimer=requestAnimationFrame(tick);
+}
+function startHtml5InCam(){
+  if(typeof Html5Qrcode==='undefined'){ showCamFallback('barcode'); return; }
+  const formats=window.Html5QrcodeSupportedFormats;
+  const formatsToSupport=formats?[formats.EAN_13,formats.EAN_8,formats.UPC_A,formats.UPC_E].filter(v=>v!=null):undefined;
+  const t0=performance.now();
+  barcodeTarget='meal';
+  barcodeFound=false;
+  const reader=$('camReader');
+  if(reader) reader.innerHTML='';
+  $('camVideo').hidden=true;
+  const base={fps:12,qrbox:{width:240,height:240},aspectRatio:1,disableFlip:true};
+  const withVideo={...base,videoConstraints:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}};
+  const onCode=code=>acceptBarcode(code, Math.round(performance.now()-t0));
+  try{
+    barcodeScanner=new Html5Qrcode('camReader',{verbose:false,formatsToSupport,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+  }catch(e){ console.warn('html5', e); showCamFallback('barcode'); return; }
+  barcodeScanner.start({facingMode:'environment'}, withVideo, onCode, ()=>{}).catch(err=>{
+    console.warn('html5 cam', err);
+    showCamFallback('barcode', err);
+  });
+}
+function startCam(kind){
+  const gen=++camGen;
+  camKind=kind;
+  barcodeFound=false;
+  const toastEl=$('toast'); if(toastEl) toastEl.style.display='none';
+  if(kind==='barcode') barcodeTarget='meal';
+  paintCamChrome(kind);
+  $('camStage').hidden=false;
+  $('camVideo').hidden=false;
+  layoutCamFrame();
+  requestAnimationFrame(layoutCamFrame);
+  releaseCamTracks();
+  camKind=kind;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ showCamFallback(kind); return; }
+  if(kind==='barcode' && !window.BarcodeDetector){ startHtml5InCam(); return; }
+  const pending=navigator.mediaDevices.getUserMedia({
+    audio:false,
+    video:{facingMode:{ideal:'environment'},width:{ideal:1280,max:1920},height:{ideal:720,max:1080}}
+  });
+  pending.then(async stream=>{
+    if(gen!==camGen || $('camStage').hidden || camKind!==kind){ try{ stream.getTracks().forEach(t=>t.stop()); }catch(e){} return; }
+    await attachCamVideo(stream);
+    const track=stream.getVideoTracks()[0];
+    const caps=track&&track.getCapabilities?track.getCapabilities():{};
+    if(caps.focusMode&&caps.focusMode.includes('continuous')){
+      try{ await track.applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){}
+    }
+    if(kind==='photo') refreshTorch(track);
+    else runCamDetector($('camVideo'));
+    layoutCamFrame();
+  }).catch(err=>{
+    console.warn('camera', err);
+    showCamFallback(kind, err);
+  });
+}
+async function frameToBlob(video){
+  const scale=Math.min(1, 1280/Math.max(video.videoWidth, video.videoHeight, 1));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1, Math.round(video.videoWidth*scale));
+  canvas.height=Math.max(1, Math.round(video.videoHeight*scale));
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  let quality=0.72, blob=await canvasBlob(canvas, quality);
+  while(blob && blob.size>900000 && quality>0.45){ quality-=0.1; blob=await canvasBlob(canvas, quality); }
+  if(!blob) throw new Error('blob');
+  return blob;
+}
+async function camShutter(){
+  const video=$('camVideo');
+  if(!video||!video.videoWidth){ toast('Камера ещё не готова'); return; }
+  try{
+    const blob=await frameToBlob(video);
+    plateMeal=addMeal;
+    hideCamToSearch();
+    const input=$('plateFile');
+    const dt=new DataTransfer();
+    dt.items.add(new File([blob],'plate.jpg',{type:'image/jpeg'}));
+    input.files=dt.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  }catch(err){
+    console.warn('shutter', err);
+    toast('Не удалось снять кадр');
+  }
+}
+async function onBarcodeFile(e){
+  const file=e.target.files&&e.target.files[0];
+  e.target.value='';
+  if(!file) return;
+  if(typeof Html5Qrcode==='undefined'){ toast('Сканер не загрузился'); return; }
+  try{
+    const formats=window.Html5QrcodeSupportedFormats;
+    const formatsToSupport=formats?[formats.EAN_13,formats.EAN_8,formats.UPC_A,formats.UPC_E].filter(v=>v!=null):undefined;
+    const scanner=new Html5Qrcode('camReader',{verbose:false,formatsToSupport});
+    const text=await scanner.scanFile(file, false);
+    try{ await scanner.clear(); }catch(err){}
+    barcodeTarget='meal';
+    barcodeFound=false;
+    acceptBarcode(text, null);
+  }catch(err){
+    console.warn('barcode file', err);
+    toast('Штрихкод на фото не найден');
+  }
+}
+function deliverBarcodeToMeal(info, note, product){
+  if(product){ openPortionProd(product.id); if(note) toast('Штрихкод найден'); return; }
+  if(info && info.name){ openPortionBarcode(info); return; }
+  hideCamToSearch();
+  toast(note||'Продукт не найден. Заполните вручную.');
+  productForm({barcode:(info&&info.code)||''});
+}
+function refRowAdd(f){
+  return `<div class="food-row" data-kind="ref" data-id="${esc(f.id)}"><div class="nm"><b>${esc(f.name)}</b><div class="sub">${esc(f.category)} · ${fmt(f.k)} ккал/100 г · <span class="pill ref">из справочника</span></div></div><div class="go">+</div></div>`;
+}
+function drawAddList(){
+  const listEl=$('addList'), searchInput=$('addQuery');
+  if(!listEl||!searchInput) return;
+  const q=searchInput.value;
+  const nq=norm(q);
+  const match=p=>textMatch((p.name||'')+' '+(p.brand||''), q);
+  const dishes=(db.dishes||[]).filter(d=>!nq||textMatch(d.name||'', q));
+  const dishHTML=dishes.length?`<div class="sheet-label">Блюда</div>`+dishes.map(d=>`<div class="food-row" data-dish="${esc(d.id)}"><div class="nm"><b>${esc(d.name)}</b><div class="sub">блюдо · на 100 г ${fmt(dishNutrition(d).k)} ккал</div></div><div class="go">+</div></div>`).join(''):'';
+  if(!nq){
+    const recent=recentProducts().filter(match);
+    const freq=frequentProducts().map(x=>x.product).filter(p=>p&&match(p)&&!recent.some(r=>r.id===p.id));
+    const skip=new Set([...recent.map(p=>p.id), ...freq.map(p=>p.id)]);
+    const all=db.products.filter(p=>match(p)&&!skip.has(p.id)).slice(0,40);
+    let html='';
+    if(recent.length) html+=`<div class="sheet-label">Недавние</div>`+recent.map(foodRow).join('');
+    if(freq.length) html+=`<div class="sheet-label">Часто</div>`+freq.map(foodRow).join('');
+    if(all.length) html+=`<div class="sheet-label">Все продукты</div>`+all.map(foodRow).join('');
+    else if(!recent.length&&!freq.length) html+='<div class="empty">В каталоге пока нет продуктов</div>';
+    listEl.innerHTML=html+dishHTML;
+    return;
+  }
+  const arr=db.products.filter(match);
+  const refs=searchRef(q,'','').slice(0,30);
+  let html=arr.length?arr.slice(0,40).map(foodRow).join(''):'<div class="empty">В моём каталоге ничего не найдено</div>';
+  if(refs.length) html+=`<div class="sheet-label">Справочник</div>`+refs.map(refRowAdd).join('');
+  else if(!REF && nq.length>=2) html+='<div class="small">Ищу в справочнике…</div>';
+  html+=dishHTML;
+  if(!arr.length && !refs.length && !dishes.length && REF) html='<div class="empty">Ничего не найдено</div>';
+  listEl.innerHTML=html;
+}
+function onAddListClick(e){
+  const dish=e.target.closest('[data-dish]');
+  if(dish){ openDishAdd(dish.dataset.dish, null, addMeal); return; }
+  const it=e.target.closest('[data-id]');
+  if(!it) return;
+  if(it.dataset.kind==='ref') openPortionRef(it.dataset.id);
+  else openPortionProd(it.dataset.id);
+}
+function portionShell(titleHtml, showSave, grams){
+  showPortionChrome();
+  $('addPortionPane').innerHTML=`<button type="button" class="textbtn" id="portionBack">← К поиску</button>
+    <div class="picked" id="portionName">${titleHtml}</div>
+    <div class="small" style="margin-bottom:8px">Приём пищи: ${esc(addMeal)}</div>
+    <label for="portionGrams">Вес порции, г</label>
+    <input id="portionGrams" type="number" min="0.1" step="0.1" inputmode="decimal" value="${grams||100}">
+    <div class="hscroll" id="portionChips">${[50,100,150,200,250].map(g=>`<button type="button" class="chip" data-grams="${g}">${g} г</button>`).join('')}</div>
+    <div id="portionPreview" style="font-size:15px;font-weight:700;margin:4px 0 12px"></div>
+    <label class="checkrow" id="portionSaveRow" ${showSave?'':'hidden'}><input type="checkbox" id="portionSave" checked><span>Добавить в мой каталог</span></label>
+    <button type="button" class="done-btn" id="portionAdd">Добавить</button>`;
+  $('portionBack').onclick=()=>{ portion=null; hideCamToSearch(); drawAddList(); };
+  $('portionGrams').oninput=paintPortion;
+  $('portionChips').onclick=ev=>{
+    const b=ev.target.closest('[data-grams]'); if(!b) return;
+    $('portionGrams').value=b.dataset.grams;
+    paintPortion();
+  };
+  $('portionAdd').onclick=commitPortion;
+  paintPortion();
+}
+function openPortionProd(id){
+  const p=db.products.find(x=>x.id===id);
+  if(!p){ toast('Продукт не найден'); return; }
+  portion={mode:'prod',productId:id};
+  const b=activeBatch(p);
+  const sub=b?fmt(b.k)+' ккал/100 г готового, партия от '+esc(b.date):fmt(p.k)+' ккал/100 г';
+  portionShell(`<b>${esc(p.name)}</b><div class="small">${esc([p.brand,p.category].filter(Boolean).join(' · '))} · ${sub}</div>`, false, lastGrams(id)||100);
+}
+function openPortionRef(id){
+  const ref=refById(id);
+  if(!ref){ toast('Нет в справочнике'); return; }
+  const linked=catalogByRef(ref.id);
+  if(linked){ openPortionProd(linked.id); return; }
+  portion={mode:'ref',refId:id};
+  portionShell(`<b>${esc(ref.name)}</b> <span class="pill ref">из справочника</span><div class="small">${esc(ref.category)} · ${fmt(ref.k)} ккал/100 г</div>`, true, 100);
+}
+function openPortionBarcode(info){
+  const linked=info&&info.code?findCatalogByBarcode(info.code):null;
+  if(linked){ openPortionProd(linked.id); return; }
+  portion={mode:'barcode',info:info||{}};
+  portionShell(`<b>${esc((info&&info.name)||'Продукт')}</b><div class="small">${esc((info&&info.brand)||'')} · ${fmt(num(info&&info.k))} ккал/100 г · штрихкод</div>`, true, 100);
+}
+function paintPortion(){
+  if(!portion||!$('portionPreview')) return;
+  const g=num($('portionGrams').value);
+  let en=null, mark='';
+  if(portion.mode==='prod'){
+    const p=db.products.find(x=>x.id===portion.productId);
+    if(!p) return;
+    en=effectiveNutrition(p);
+  }else if(portion.mode==='ref'){
+    const ref=refById(portion.refId);
+    if(!ref) return;
+    en={k:ref.k,p:ref.p,f:ref.f,c:ref.c,fromBatch:false,batch:null};
+    mark=' <span class="pill ref">из справочника</span>';
+  }else if(portion.mode==='barcode'){
+    const info=portion.info||{};
+    en={k:num(info.k),p:num(info.p),f:num(info.f),c:num(info.c),fromBatch:false,batch:null};
+  }
+  if(!en) return;
+  const f=g/100;
+  const tail=en.fromBatch?` <span class="small" style="font-weight:650">(по партии от ${esc(en.batch.date)})</span>`:'';
+  $('portionPreview').innerHTML=`${fmt(en.k*f)} ккал · Б ${fmt(en.p*f)} · Ж ${fmt(en.f*f)} · У ${fmt(en.c*f)}${tail}${mark}`;
+}
+function commitPortion(){
+  if(!portion) return;
+  const g=num($('portionGrams')&&$('portionGrams').value);
+  if(!g){ toast('Укажите вес'); return; }
+  const saveCatalog=!!($('portionSave')&&$('portionSave').checked);
+  const spec={grams:g,meal:addMeal,date:currentDay,profileId:db.activeProfile,id:uid()};
+  let entry=null;
+  if(portion.mode==='prod'){
+    const p=db.products.find(x=>x.id===portion.productId);
+    if(!p){ toast('Продукт не найден'); return; }
+    entry=buildFoodEntry({...spec,mode:'prod',product:p,en:effectiveNutrition(p)});
+  }else if(portion.mode==='ref'){
+    const ref=refById(portion.refId);
+    if(!ref){ toast('Нет в справочнике'); return; }
+    let product=catalogByRef(ref.id);
+    if(!product && saveCatalog) product=addRefProduct(ref).product;
+    if(product) entry=buildFoodEntry({...spec,mode:'prod',product,en:effectiveNutrition(product)});
+    else entry=buildFoodEntry({...spec,mode:'ref',ref});
+  }else if(portion.mode==='barcode'){
+    const info=portion.info||{};
+    let product=info.code?findCatalogByBarcode(info.code):null;
+    if(!product && info.name){
+      product=db.products.find(p=>norm(p.name)===norm(info.name)&&norm(p.brand||'')===norm(info.brand||''))||null;
+      if(product && !product.barcode && info.code) product.barcode=barcodeDigits(info.code);
+    }
+    if(!product && saveCatalog && info.name){
+      const category=info.category&&CATS.includes(info.category)?info.category:'Другое';
+      product={id:uid(),name:info.name,brand:info.brand||'',barcode:barcodeDigits(info.code),category,state:'Готовый',k:num(info.k),p:num(info.p),f:num(info.f),c:num(info.c),batches:[],activeBatchId:null};
+      db.products.push(product);
+    }
+    if(product) entry=buildFoodEntry({...spec,mode:'prod',product,en:effectiveNutrition(product)});
+    else if(info.name) entry=buildFoodEntry({...spec,mode:'barcode',info});
+  }
+  if(!entry){ toast('Не удалось добавить'); return; }
+  entry.u=Date.now();
+  db.diary.push(entry);
+  save();
+  renderHome();
+  renderCatalog();
+  if($('batches')&&!$('batches').hidden) renderBatchesPage();
+  toast('Добавлено');
+  portion=null;
+  hideCamToSearch();
+  const q=$('addQuery'); if(q) q.value='';
+  drawAddList();
+}
+
+/* ============ ПРИЁМ ПИЩИ: ВЫБОР И КОПИРОВАНИЕ ============ */
+function openMealDetail(name){
+  mealDetailName=name;
+  mealEditing=false;
+  mealSelected=new Set();
+  $('mealSheet').hidden=false;
+  sheetLock(true);
+  renderMealDetail();
+}
+function closeMealDetail(){
+  if(mealEditing){ mealEditing=false; mealSelected=new Set(); renderMealDetail(); return; }
+  $('mealSheet').hidden=true;
+  sheetLock(false);
+  renderHome();
+}
+function entryBits(x){
+  const badge=x.fromBatch?' <span class="pill batch">партия</span>':'';
+  const batchNote=x.batchDate?' · партия '+esc(x.batchDate):'';
+  return {badge,batchNote};
+}
+function renderMealDetail(){
+  const rows=rowsForMeal(mealDetailName);
+  $('mealSheetTitle').textContent=mealEditing?'Редактировать':mealDetailName;
+  $('mealEditBtn').hidden=mealEditing||!rows.length;
+  $('mealSelectAll').hidden=!mealEditing;
+  $('mealEditBar').hidden=!mealEditing;
+  if(mealEditing){
+    const all=rows.length&&rows.every(x=>mealSelected.has(x.id));
+    $('mealSelectAll').textContent=all?'Сбросить всё':'Выбрать все';
+  }
+  if(!rows.length){
+    $('mealSheetBody').innerHTML='<div class="empty">В этом приёме пока пусто. Нажмите + на дневнике, чтобы добавить.</div>';
+  }else if(!mealEditing){
+    $('mealSheetBody').innerHTML=rows.map(x=>{
+      const b=entryBits(x);
+      return `<button type="button" class="meal-row" onclick="editEntry('${jsStr(x.id)}')"><div class="entry-main"><div class="entry-name">${esc(x.name)}${b.badge}</div><div class="entry-meta">${fmt(x.grams)} г · Б ${fmt(x.p)} · Ж ${fmt(x.f)} · У ${fmt(x.c)}${b.batchNote}</div></div><div class="entry-side"><b>${fmt(x.kcal)}</b><span>ккал</span></div></button>`;
+    }).join('');
+  }else{
+    $('mealSheetBody').innerHTML=rows.map(x=>{
+      const b=entryBits(x);
+      const on=mealSelected.has(x.id);
+      return `<label class="meal-row"><input type="checkbox" class="meal-check" data-id="${esc(x.id)}" ${on?'checked':''}><div class="entry-main"><div class="entry-name">${esc(x.name)}${b.badge}</div><div class="entry-meta">${fmt(x.grams)} г · Б ${fmt(x.p)} · Ж ${fmt(x.f)} · У ${fmt(x.c)}${b.batchNote}</div></div><div class="entry-side"><b>${fmt(x.kcal)}</b><span>ккал</span></div></label>`;
+    }).join('');
+    $('mealSheetBody').querySelectorAll('.meal-check').forEach(box=>{
+      box.onchange=()=>{
+        if(box.checked) mealSelected.add(box.dataset.id); else mealSelected.delete(box.dataset.id);
+        const all=rows.length&&rows.every(x=>mealSelected.has(x.id));
+        $('mealSelectAll').textContent=all?'Сбросить всё':'Выбрать все';
+        syncMealEditButtons();
+      };
+    });
+  }
+  syncMealEditButtons();
+}
+function syncMealEditButtons(){
+  const none=!mealSelected.size;
+  if($('mealDeleteBtn')) $('mealDeleteBtn').disabled=none;
+  if($('mealCopyBtn')) $('mealCopyBtn').disabled=none;
+}
+function toggleMealSelectAll(){
+  const rows=rowsForMeal(mealDetailName);
+  const all=rows.length&&rows.every(x=>mealSelected.has(x.id));
+  mealSelected=new Set(all?[]:rows.map(x=>x.id));
+  renderMealDetail();
+}
+function deleteMealSelected(){
+  const ids=[...mealSelected];
+  if(!ids.length) return;
+  if(!confirm('Удалить выбранные записи?')) return;
+  ids.forEach(id=>pushTomb('diaryTomb', id));
+  const drop=new Set(ids);
+  db.diary=db.diary.filter(x=>!drop.has(x.id));
+  mealSelected=new Set();
+  save();
+  renderHome();
+  renderMealDetail();
+  toast('Удалено');
+}
+function openCopySelected(){
+  const rows=db.diary.filter(x=>mealSelected.has(x.id));
+  if(!rows.length){ toast('Выберите записи'); return; }
+  const date=today();
+  $('copyDate').value=date;
+  $('copyDayLabel').textContent=dayChoiceLabel(date, today());
+  const meals=[...MEALS];
+  if(mealDetailName && !meals.includes(mealDetailName)) meals.push(mealDetailName);
+  $('copyMeal').innerHTML=meals.map(m=>`<option ${m===mealDetailName?'selected':''}>${esc(m)}</option>`).join('');
+  $('copyForm').hidden=false;
+  $('copySuccess').hidden=true;
+  if(!$('copySheet').open) $('copySheet').showModal();
+}
+function confirmCopySelected(){
+  const date=$('copyDate').value;
+  const meal=$('copyMeal').value;
+  if(!date){ toast('Выберите день'); return; }
+  const rows=db.diary.filter(x=>mealSelected.has(x.id));
+  const copies=cloneEntriesForCopy(rows,{date,meal,profileId:db.activeProfile,now:Date.now(),ids:rows.map(()=>uid())});
+  if(!copies.length){ toast('Нечего копировать'); return; }
+  copies.forEach(x=>db.diary.push(x));
+  save();
+  $('copyForm').hidden=true;
+  $('copySuccess').hidden=false;
+  renderHome();
+  if(date===currentDay) renderMealDetail();
+}
+function wireAddUi(){
+  $('addSheetClose').onclick=closeAddSheet;
+  $('addDone').onclick=closeAddSheet;
+  $('addModes').onclick=e=>{
+    const b=e.target.closest('[data-mode]');
+    if(!b) return;
+    portion=null;
+    if(b.dataset.mode==='search'){ hideCamToSearch(); drawAddList(); return; }
+    showAddMode(b.dataset.mode);
+  };
+  $('addQuery').oninput=()=>{
+    drawAddList();
+    if(norm($('addQuery').value).length>=2 && !REF) loadRef().then(()=>{ if($('addSheet')&&!$('addSheet').hidden) drawAddList(); });
+  };
+  $('addQuery').addEventListener('keydown',e=>{
+    if(e.key!=='Enter') return;
+    e.preventDefault();
+    const first=$('addList').querySelector('[data-id],[data-dish]');
+    if(first) first.click();
+  });
+  $('addList').onclick=onAddListClick;
+  $('addManual').onclick=()=>productForm();
+  $('camBack').onclick=()=>{ hideCamToSearch(); drawAddList(); };
+  $('camClose').onclick=()=>{ hideCamToSearch(); drawAddList(); };
+  $('camShutter').onclick=()=>{ camShutter(); };
+  $('camGallery').onclick=()=>{ plateMeal=addMeal; $('plateFile').click(); };
+  $('camTorch').onclick=()=>{ toggleCamTorch(); };
+  $('camFallbackPick').onclick=()=>{
+    plateMeal=addMeal;
+    if(camKind==='barcode') $('barcodeFile').click();
+    else $('plateFile').click();
+  };
+  $('barcodeFile').addEventListener('change', onBarcodeFile);
+  $('mealBack').onclick=closeMealDetail;
+  $('mealEditBtn').onclick=()=>{ mealEditing=true; mealSelected=new Set(); renderMealDetail(); };
+  $('mealSelectAll').onclick=toggleMealSelectAll;
+  $('mealDeleteBtn').onclick=deleteMealSelected;
+  $('mealCopyBtn').onclick=openCopySelected;
+  $('copyClose').onclick=()=>$('copySheet').close();
+  $('copySuccessClose').onclick=()=>$('copySheet').close();
+  $('copyConfirm').onclick=confirmCopySelected;
+  const syncCopyLabel=()=>{ $('copyDayLabel').textContent=dayChoiceLabel($('copyDate').value, today()); };
+  $('copyDate').addEventListener('input', syncCopyLabel);
+  $('copyDate').addEventListener('change', syncCopyLabel);
+  window.addEventListener('resize',()=>{ if($('camStage')&&!$('camStage').hidden) layoutCamFrame(); });
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopCam(); });
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape') return;
+    if($('copySheet')&&$('copySheet').open) return;
+    if($('camStage')&&!$('camStage').hidden){ hideCamToSearch(); drawAddList(); return; }
+    if($('addSheet')&&!$('addSheet').hidden){ closeAddSheet(); return; }
+    if($('mealSheet')&&!$('mealSheet').hidden) closeMealDetail();
+  });
+}
+
 /* ============ ИНИЦИАЛИЗАЦИЯ ============ */
 applyTheme(db.settings.theme||'light');
 ['gP','gF','gC'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('input',()=>{ $('gK').value=fmt(kcal({p:num($('gP').value),f:num($('gF').value),c:num($('gC').value)})); }); });
@@ -2496,7 +3359,10 @@ fillGoals();
 renderCatalog();
 renderProfileList();
 renderKeyInfo();
-const plateInput=$('plateFile'); if(plateInput) plateInput.addEventListener('change', onPlateFile);
+wireAddUi();
+const plateInput=$('plateFile');
+if(plateInput) plateInput.addEventListener('change', ()=>{ if($('camStage')&&!$('camStage').hidden) hideCamToSearch(); });
+if(plateInput) plateInput.addEventListener('change', onPlateFile);
 scheduleSync(100);
 setTimeout(()=>loadRef(), 500);
 </script>
