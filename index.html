@@ -2185,6 +2185,8 @@ function showPlateReview(items, statusText){
       const en=effectiveNutrition(product);
       k=en.k; p=en.p; f=en.f; c=en.c; productId=product.id; fromBatch=!!en.fromBatch; batchId=en.batch?.id||''; batchDate=en.batch?.date||'';
       note=`В каталоге есть «${esc(product.name)}» — подставлены его КБЖУ${fromBatch?' (активная партия)':''}.`;
+    }else if(it.fromRef){
+      note=`КБЖУ из справочника${it.refName?' «'+esc(it.refName)+'»':''}. Граммы можно поправить.`;
     }
     return `<div class="photo-item"><label>Название</label><input name="name" value="${esc(it.name||'')}">
       <div class="formgrid keep2">
