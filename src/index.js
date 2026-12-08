@@ -1,4 +1,5 @@
 import { familyAuthorized } from './auth.js';
+import { handleBarcode } from './barcode.js';
 import { handleSync, json } from './sync.js';
 import { loadFoodReference, recognizeImage } from './recognize.js';
 
@@ -59,6 +60,10 @@ export default {
       if (url.pathname === '/api/recognize') {
         if (request.method !== 'POST') return json({ error: 'method' }, 405);
         return await handleRecognize(request, env);
+      }
+      if (url.pathname === '/api/barcode') {
+        if (request.method !== 'POST') return json({ error: 'method' }, 405);
+        return await handleBarcode(request, env);
       }
       if (url.pathname.startsWith('/api/')) return json({ error: 'not found' }, 404);
     } catch (err) {

@@ -11,3 +11,9 @@ CREATE TABLE IF NOT EXISTS users (
   data TEXT NOT NULL,
   u INTEGER NOT NULL DEFAULT 0
 );
+-- Кэш штрихкодов семьи. Не участвует в слиянии дневника.
+CREATE TABLE IF NOT EXISTS barcodes (
+  code TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  u INTEGER NOT NULL DEFAULT 0
+);

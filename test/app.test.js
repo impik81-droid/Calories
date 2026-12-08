@@ -3,6 +3,7 @@ import test from 'node:test';
 import { mergeByStamp, mergeUser, mergeWater } from '../src/merge.js';
 import { computeNorm, mifflinBmr } from '../src/norms.js';
 import { readFileSync } from 'node:fs';
+import { handleBarcode } from '../src/barcode.js';
 import { applyReference, foodsFromAi, matchReferenceFood, parseFoodResponse } from '../src/recognize.js';
 import { handleSync } from '../src/sync.js';
 import { handleRecognize } from '../src/index.js';
@@ -210,6 +211,39 @@ test('синк без ключа — 401, с ключом сливает оба 
   assert.equal(JSON.parse(after.products.find((p) => p.id === 'p1').data).name, 'Рис');
   assert.equal(after.user.diary.find((d) => d.id === 'breakfast').name, 'Омлет');
   assert.equal(after.user.profiles[0].goals.p, 170);
+});
+
+function barcodeDb(){
+  const rows=new Map();
+  return {
+    prepare(sql){
+      const params=[];
+      const stmt={
+        bind(...args){ params.push(...args); return stmt; },
+        async run(){
+          if(sql.includes('INSERT INTO barcodes')) rows.set(params[0], {data:params[1], u:params[2]});
+          return {meta:{changes:1}};
+        },
+        async first(){ return rows.get(params[0])||null; },
+      };
+      return stmt;
+    },
+  };
+}
+
+test('семейный кэш штрихкода закрыт ключом и отдаёт сохранённый продукт', async () => {
+  const env={DB:barcodeDb(), FAMILY_KEY:'secret'};
+  const denied=await handleBarcode(new Request('https://calories.test/api/barcode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:'4601234567890'})}), env);
+  assert.equal(denied.status, 401);
+  const miss=await handleBarcode(new Request('https://calories.test/api/barcode',{method:'POST',headers:{'Content-Type':'application/json','X-Family-Key':'secret'},body:JSON.stringify({code:'4601234567890'})}), env);
+  assert.deepEqual(await miss.json(), {hit:false});
+  const save=await handleBarcode(new Request('https://calories.test/api/barcode',{method:'POST',headers:{'Content-Type':'application/json','X-Family-Key':'secret'},body:JSON.stringify({code:'4601234567890',product:{name:'Творог',brand:'Просто',category:'Молочные',k:121,p:17,f:5,c:2}})}), env);
+  assert.equal((await save.json()).ok, true);
+  const hit=await handleBarcode(new Request('https://calories.test/api/barcode',{method:'POST',headers:{'Content-Type':'application/json','X-Family-Key':'secret'},body:JSON.stringify({code:'4601234567890'})}), env);
+  const body=await hit.json();
+  assert.equal(body.hit, true);
+  assert.equal(body.product.name, 'Творог');
+  assert.equal(body.product.k, 121);
 });
 
 test('распознавание требует ключ и читает и строку, и объект ответа', async () => {
