@@ -297,9 +297,25 @@ dialog .row{margin-bottom:6px}
 .meal-tools button{padding:8px 10px;font-size:13px}
 .statmodes{margin-bottom:8px;flex-wrap:wrap}
 .statmodes button,.daynav button{padding:8px 12px}
-.photo-item{padding:8px 0;border-top:1px solid var(--line)}
-.checkline{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px;color:var(--muted);font-weight:650}
-.checkline input{width:auto;margin:0}
+.photo-item{padding:8px 0 6px;border-top:1px solid var(--line)}
+.photo-item:first-of-type{border-top:0;padding-top:2px}
+.photo-main{display:flex;align-items:center;gap:8px}
+.photo-check{position:relative;display:flex;align-items:center;gap:4px;width:auto;margin:0;flex:none;font-size:12px;font-weight:700;color:var(--muted);text-transform:none;letter-spacing:0}
+.photo-check input{width:22px;height:22px;margin:0;padding:0;flex:none}
+.photo-check span{white-space:nowrap}
+@media(max-width:380px){
+  .photo-check{min-width:44px;min-height:44px;justify-content:center}
+  .photo-check span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);border:0}
+}
+.photo-main input[name=name]{flex:1;min-width:0;width:auto;margin:0;padding:10px 12px}
+.photo-main input[name=grams]{width:72px;flex:none;margin:0;padding:10px 8px;text-align:right}
+.photo-unit{flex:none;color:var(--muted);font-size:13px;font-weight:750}
+.photo-macros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px}
+.photo-macros label{font-size:10px;font-weight:750;letter-spacing:.02em}
+.photo-macros input{width:100%;margin:2px 0 0;padding:8px 4px;text-align:center;border-radius:12px;font-variant-numeric:tabular-nums}
+.photo-item .portion,.photo-item .photo-note{margin:3px 0 0;line-height:1.3}
+.photo-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.photo-item input[type=hidden]{display:none}
 .bars .num{font-size:10px;color:var(--muted);font-weight:700}
 hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -2622,25 +2638,31 @@ function showPlateReview(items, statusText){
     if(product){
       const en=effectiveNutrition(product);
       k=en.k; p=en.p; f=en.f; c=en.c; productId=product.id; fromBatch=!!en.fromBatch; batchId=en.batch?.id||''; batchDate=en.batch?.date||'';
-      note=`В каталоге есть «${esc(product.name)}» — подставлены его КБЖУ${fromBatch?' (активная партия)':''}.`;
+      note=`В каталоге «${esc(product.name)}»${fromBatch?' · активная партия':''}.`;
     }else if(it.fromRef){
-      note=`КБЖУ из справочника${it.refName?' «'+esc(it.refName)+'»':''}. Граммы можно поправить.`;
+      note=it.refName?`Справочник «${esc(it.refName)}».`:'КБЖУ из справочника.';
     }
-    return `<div class="photo-item"><label>Название</label><input name="name" value="${esc(it.name||'')}">
-      <div class="formgrid keep2">
-        <div><label>Граммы</label><input name="grams" type="number" min="1" step="1" value="${roundFood(it.grams)||100}"></div>
-        <div><label>Ккал / 100 г</label><input name="k" type="number" min="0" step="0.1" value="${roundFood(k)}"></div>
-        <div><label>Белки</label><input name="p" type="number" min="0" step="0.1" value="${roundFood(p)}"></div>
-        <div><label>Жиры</label><input name="f" type="number" min="0" step="0.1" value="${roundFood(f)}"></div>
-        <div><label>Углеводы</label><input name="c" type="number" min="0" step="0.1" value="${roundFood(c)}"></div>
+    return `<div class="photo-item">
+      <div class="photo-main">
+        <label class="photo-check"><input type="checkbox" name="use" checked><span>Добавить</span></label>
+        <input name="name" aria-label="Название" placeholder="Название" value="${esc(it.name||'')}">
+        <input name="grams" aria-label="Граммы" type="number" min="1" step="1" inputmode="decimal" value="${roundFood(it.grams)||100}">
+        <span class="photo-unit">г</span>
       </div>
-      <div class="small portion"></div>${note?`<div class="small">${note}</div>`:''}
-      <label class="checkline"><input type="checkbox" name="use" checked> Добавить</label>
+      <div class="photo-macros">
+        <label>ккал<input name="k" aria-label="Ккал на 100 г" type="number" min="0" step="0.1" inputmode="decimal" value="${roundFood(k)}"></label>
+        <label>Б<input name="p" aria-label="Белки на 100 г" type="number" min="0" step="0.1" inputmode="decimal" value="${roundFood(p)}"></label>
+        <label>Ж<input name="f" aria-label="Жиры на 100 г" type="number" min="0" step="0.1" inputmode="decimal" value="${roundFood(f)}"></label>
+        <label>У<input name="c" aria-label="Углеводы на 100 г" type="number" min="0" step="0.1" inputmode="decimal" value="${roundFood(c)}"></label>
+      </div>
+      <div class="small portion"></div>${note?`<div class="small photo-note">${note}</div>`:''}
       <input type="hidden" name="productId" value="${esc(productId)}"><input type="hidden" name="fromBatch" value="${fromBatch?'1':''}">
       <input type="hidden" name="batchId" value="${esc(batchId)}"><input type="hidden" name="batchDate" value="${esc(batchDate)}">
       <input type="hidden" name="catalogK" value="${product?roundFood(k):''}"></div>`;
   }).join('');
-  $('dlgBody').innerHTML=`<div class="ocr-status" id="plateStatus">${esc(statusText||'Проверьте список. Цифры — оценка, их можно поправить.')}</div>
+  const hint='Галочка добавляет продукт. Название, граммы и КБЖУ на 100 г можно поправить.';
+  const status=[statusText, hint].filter(Boolean).join(' ');
+  $('dlgBody').innerHTML=`<div class="ocr-status" id="plateStatus">${esc(status)}</div>
     <form id="plateForm"><label>Приём пищи</label><select name="meal">${mealChoices.map(m=>`<option ${m===meal?'selected':''}>${esc(m)}</option>`).join('')}</select>
     ${rows||'<div class="empty">Ничего не распознано. Сфотографируйте ближе или добавьте продукты вручную.</div>'}
     <button type="submit" ${items&&items.length?'':'disabled'}>Добавить в дневник</button></form>`;
