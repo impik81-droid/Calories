@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mergeByStamp, mergeUser, mergeWater } from '../src/merge.js';
 import { computeNorm, mifflinBmr } from '../src/norms.js';
-import { parseFoodResponse } from '../src/recognize.js';
+import { readFileSync } from 'node:fs';
+import { applyReference, foodsFromAi, matchReferenceFood, parseFoodResponse } from '../src/recognize.js';
 import { handleSync } from '../src/sync.js';
 import { handleRecognize } from '../src/index.js';
 import { createMemoryDb } from './memory-db.js';
@@ -211,7 +212,7 @@ test('синк без ключа — 401, с ключом сливает оба 
   assert.equal(after.user.profiles[0].goals.p, 170);
 });
 
-test('распознавание требует ключ и возвращает список модели', async () => {
+test('распознавание требует ключ и читает и строку, и объект ответа', async () => {
   const env = { FAMILY_KEY: 'secret', AI: { async run() { return { response: '{"items":[{"name":"Курица","grams":140,"k":170,"p":25,"f":6,"c":0}]}' }; } } };
   const noKey = await handleRecognize(new Request('https://calories.test/api/recognize', {
     method: 'POST',
@@ -230,4 +231,51 @@ test('распознавание требует ключ и возвращает
   assert.equal(body.items[0].name, 'Курица');
   assert.equal(body.items[0].grams, 140);
   assert.equal(body.items[0].p, 25);
+
+  const parsed = foodsFromAi({ response: { items: [{ name: 'салат', grams: 500, k: 100, p: 10, f: 10, c: 50 }] } });
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].name, 'салат');
+  assert.equal(parsed[0].grams, 500);
+  assert.equal(parsed[0].k, 100);
+});
+
+test('ошибка 5016 на agree считается согласием, затем повтор', async () => {
+  const calls = [];
+  const env = {
+    FAMILY_KEY: 'secret',
+    AI: {
+      async run(model, payload) {
+        calls.push(payload && payload.prompt === 'agree' ? 'agree' : 'vision');
+        if (payload && payload.prompt === 'agree') {
+          throw new Error("5016 Thank you for agreeing to Meta's license");
+        }
+        if (calls.filter((kind) => kind === 'vision').length === 1) {
+          throw new Error('3007 You must agree to the license');
+        }
+        return { response: { items: [{ name: 'тофу', grams: 80, k: 80, p: 8, f: 4, c: 2 }] } };
+      },
+    },
+  };
+  const res = await handleRecognize(new Request('https://calories.test/api/recognize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Family-Key': 'secret' },
+    body: JSON.stringify({ image: 'aaaa' }),
+  }), env);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.items[0].name, 'тофу');
+  assert.deepEqual(calls, ['vision', 'agree', 'vision']);
+});
+
+test('справочник подставляет КБЖУ и не путает салат с готовым блюдом', () => {
+  const foods = JSON.parse(readFileSync(new URL('../foods.json', import.meta.url), 'utf8')).foods;
+  assert.equal(matchReferenceFood('эдамаме', foods).name, 'Эдамаме');
+  assert.equal(matchReferenceFood('кукуруза', foods).name, 'Кукуруза');
+  assert.equal(matchReferenceFood('капуста', foods).name, 'Капуста варёная');
+  assert.equal(matchReferenceFood('салат', foods), null);
+  const applied = applyReference([{ name: 'эдамаме', grams: 70, k: 1, p: 1, f: 1, c: 1 }], foods);
+  assert.equal(applied[0].k, 109);
+  assert.equal(applied[0].p, 11.2);
+  assert.equal(applied[0].fromRef, true);
+  assert.equal(applied[0].grams, 70);
 });

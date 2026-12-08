@@ -1,6 +1,6 @@
 import { familyAuthorized } from './auth.js';
 import { handleSync, json } from './sync.js';
-import { recognizeImage, VISION_MODEL } from './recognize.js';
+import { loadFoodReference, recognizeImage } from './recognize.js';
 
 const MAX_IMAGE_CHARS = 1_800_000;
 
@@ -38,8 +38,9 @@ export async function handleRecognize(request, env, aiRun) {
   if (!dataUrl) return json({ error: 'image' }, 400);
 
   try {
-    const recognized = await recognizeImage(run, dataUrl);
-    console.log(JSON.stringify({ level: 'info', path: '/api/recognize', model: VISION_MODEL, items: recognized.items.length }));
+    const foods = await loadFoodReference(env);
+    const recognized = await recognizeImage(run, dataUrl, foods);
+    console.log(JSON.stringify({ level: 'info', path: '/api/recognize', model: recognized.model, items: recognized.items.length }));
     return json(recognized);
   } catch (err) {
     console.log(JSON.stringify({ level: 'error', path: '/api/recognize', message: String(err && err.message || err) }));
