@@ -1,0 +1,12 @@
+.*
+.git
+.wrangler
+node_modules
+src
+test
+functions
+*.md
+schema.sql
+package.json
+package-lock.json
+wrangler.jsonc

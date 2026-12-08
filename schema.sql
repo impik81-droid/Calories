@@ -1,3 +1,5 @@
+-- Общий каталог (products) и одна семейная строка users.email = 'family'.
+-- Повторный запуск безопасен.
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY,
   data TEXT NOT NULL,
