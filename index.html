@@ -274,12 +274,13 @@ dialog{
 }
 dialog::backdrop{background:rgba(16,24,32,.45)}
 dialog[open]{animation:sheet .28s cubic-bezier(.2,.8,.2,1)}
-dialog.scan-dlg{
+dialog.scanning{
   inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;max-height:100dvh;
-  margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#000;color:#fff;box-shadow:none;
+  margin:0;padding:0;border:0;border-radius:0;overflow:visible;background:transparent;color:#fff;
+  box-shadow:none;transform:none;
 }
-dialog.scan-dlg[open]{animation:none}
-dialog.scan-dlg::backdrop{background:#000}
+dialog.scanning[open]{animation:none;transform:none}
+dialog.scanning::backdrop{background:#000}
 @keyframes sheet{from{transform:translateY(28px);opacity:.5}to{transform:none;opacity:1}}
 dialog h2{font-size:20px;margin:0}
 dialog .row{margin-bottom:6px}
@@ -345,17 +346,32 @@ button.done-btn{width:100%;border-radius:16px;padding:16px;font-size:17px}
   position:absolute;inset:0;z-index:8;background:#000;color:#fff;overflow:hidden;
 }
 #camStage[hidden]{display:none !important}
-#camVideo,#camStage #camReader,#camStage #camReader video{
+#camVideo,#camStage #camReader video{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;
 }
-#camReader{z-index:1}
+#camReader{position:absolute;width:0;height:0;overflow:hidden;background:transparent;z-index:0}
 #camVideo{z-index:1}
 #camStage #qr-shaded-region{display:none !important}
 .cam-side{position:absolute;z-index:3;pointer-events:none}
-#camStage.is-barcode .cam-side{
-  background:rgba(0,0,0,.5);
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+#camStage.is-barcode .cam-side{background:rgba(0,0,0,.35)}
+#camStage.is-form{
+  position:fixed;inset:0;z-index:80;width:auto;height:auto;max-height:none;
+  background:transparent;overflow:visible;
 }
+#camStage.is-form #camVideo{
+  position:fixed;inset:0;z-index:1;width:100%;height:100%;height:100dvh;
+  object-fit:cover;background:#111;transform:none;filter:none;opacity:1;
+}
+#camStage.is-form .cam-side{display:none !important}
+#camStage.is-form .cam-frame{
+  z-index:2;background:transparent;box-shadow:none;border:3px solid #fff;
+}
+#camStage.is-form .cam-topbar,
+#camStage.is-form .cam-hint,
+#camStage.is-form .cam-formbar,
+#camStage.is-form .cam-fallback,
+#camStage.is-form .cam-diag{z-index:4}
+#camStage.is-form .cam-hint{left:0;right:0;width:auto;transform:none}
 .cam-frame{
   position:absolute;z-index:4;pointer-events:none;
   border:3px solid #fff;border-radius:22px;
@@ -376,7 +392,16 @@ button.cam-icon{
   position:absolute;z-index:6;left:50%;transform:translateX(-50%);
   width:min(320px,86vw);margin:0;text-align:center;color:#fff;
   font-size:15px;font-weight:650;line-height:1.35;text-shadow:0 1px 3px rgba(0,0,0,.7);
+  cursor:pointer;
 }
+.cam-diag{
+  position:absolute;z-index:8;left:12px;right:12px;
+  bottom:calc(96px + env(safe-area-inset-bottom));
+  margin:0;padding:8px 10px;border-radius:12px;
+  background:rgba(0,0,0,.78);color:#fff;
+  font:12px/1.4 ui-monospace,Menlo,monospace;text-align:left;
+}
+#camStage.is-form .cam-diag{position:fixed}
 .cam-controls{
   position:absolute;z-index:6;left:0;right:0;bottom:0;
   display:flex;align-items:flex-end;justify-content:space-between;
@@ -442,7 +467,7 @@ button.shutter i{width:60px;height:60px;border-radius:50%;background:#fff;displa
 .icon-actions button{padding:8px 10px;font-size:13px;border-radius:12px}
 @media(min-width:700px){
   dialog{margin:auto;border-radius:24px;width:min(520px,92vw)}
-  dialog.scan-dlg{width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;border-radius:0}
+  dialog.scanning{width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;border-radius:0;transform:none}
   .screen-cover{left:50%;right:auto;transform:translateX(-50%);border-left:1px solid var(--line);border-right:1px solid var(--line)}
 }
 @media(prefers-reduced-motion:reduce){
@@ -638,6 +663,7 @@ button.shutter i{width:60px;height:60px;border-radius:50%;background:#fff;displa
 <button type="button" class="cam-icon" id="camClose" aria-label="Закрыть" hidden>✕</button>
 </div>
 <p class="cam-hint" id="camHint">Убедитесь, что блюдо хорошо освещено и полностью в кадре.</p>
+<p class="cam-diag" id="camDiag" hidden></p>
 <div class="cam-controls" id="camControls">
 <button type="button" class="cam-sidebtn" id="camGallery" aria-label="Фото"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.4"/><path d="M21 16l-5-5-9 8"/></svg><span>Фото</span></button>
 <button type="button" class="shutter" id="camShutter" aria-label="Снять"><i></i></button>
@@ -654,7 +680,6 @@ button.shutter i{width:60px;height:60px;border-radius:50%;background:#fff;displa
 </div>
 </div>
 </div>
-<dialog id="scanDlg" class="scan-dlg" aria-label="Сканер штрихкода"></dialog>
 <div id="mealSheet" class="screen-cover" hidden>
 <div class="sheet-top">
 <button type="button" class="icon-round" id="mealBack" aria-label="Назад">‹</button>
@@ -1948,8 +1973,9 @@ async function stopBarcodeScanner(){
     }
     const formBar=$('camFormBar'); if(formBar) formBar.hidden=true;
     const fb=$('camFallback'); if(fb) fb.hidden=true;
-    const dlg=$('scanDlg');
-    if(dlg&&dlg.open) dlg.close();
+    hideCamDiag();
+    const product=$('dlg');
+    if(product) product.classList.remove('scanning');
     mountCamStage($('addSheet'));
     cam.pause();
     sheetLock(false);
@@ -2075,15 +2101,61 @@ async function startFormBarcodeDetect(video, gen, t0){
   if(gen!==camGen || camScanTarget!=='form' || $('camStage').hidden) return;
   startHtml5Barcode(video, status, t0);
 }
+function releaseOtherVideos(keep){
+  if(typeof document==='undefined' || !document.querySelectorAll) return;
+  document.querySelectorAll('video').forEach(node=>{
+    if(node===keep || !node.srcObject) return;
+    try{ if(node.pause) node.pause(); }catch(e){}
+    try{ node.srcObject=null; }catch(e){}
+  });
+}
+let camHintTaps=0;
+let camHintTapAt=0;
+let camDiagTimer=0;
+function hideCamDiag(){
+  const el=$('camDiag'); if(el) el.hidden=true;
+  if(camDiagTimer){ clearInterval(camDiagTimer); camDiagTimer=0; }
+}
+function paintCamDiag(){
+  const el=$('camDiag'); if(!el || el.hidden) return;
+  const v=$('camVideo');
+  const t=typeof cam!=='undefined' && cam.track ? cam.track() : null;
+  const stream=v && v.srcObject;
+  let n=0;
+  document.querySelectorAll('video').forEach(node=>{ if(stream && node.srcObject===stream) n++; });
+  const trackState=t?t.readyState:'none';
+  const trackMuted=t?String(!!t.muted):'-';
+  el.textContent='track '+trackState+' muted='+trackMuted
+    +' · video '+(v?v.readyState:'-')+' '+(v?v.videoWidth:0)+'x'+(v?v.videoHeight:0)
+    +' · paused='+(v?String(!!v.paused):'-')
+    +' · videos '+n;
+}
+function onCamHintTap(){
+  const now=Date.now();
+  if(now-camHintTapAt>2000) camHintTaps=0;
+  camHintTapAt=now;
+  camHintTaps++;
+  if(camHintTaps<5) return;
+  camHintTaps=0;
+  const el=$('camDiag'); if(!el) return;
+  el.hidden=!el.hidden;
+  if(camDiagTimer){ clearInterval(camDiagTimer); camDiagTimer=0; }
+  if(!el.hidden){
+    paintCamDiag();
+    camDiagTimer=setInterval(paintCamDiag, 400);
+  }
+}
 async function startBarcodeScanner(){
   if(!$('pf')) return;
-  const dlg=$('scanDlg'), stage=$('camStage');
+  const dlg=$('dlg'), stage=$('camStage');
   if(!dlg||!stage) return;
   barcodeFound=false;
   barcodeTarget='form';
   stopFormBarcodeLoop();
   if(typeof stopDetectOnly==='function') stopDetectOnly();
+  dlg.classList.add('scanning');
   mountCamStage(dlg);
+  stage.classList.add('is-form');
   stage.hidden=false;
   if(!dlg.open) dlg.showModal();
   sheetLock(true);
@@ -2226,7 +2298,12 @@ function guessCategory(tags){
 }
 
 $('dlg').addEventListener('close',()=>{ if(!$('dlg').open) stopBarcodeScanner(); });
-$('scanDlg').addEventListener('close',()=>{ if(camScanTarget==='form') stopBarcodeScanner(); });
+$('dlg').addEventListener('cancel',e=>{
+  if($('dlg').classList.contains('scanning')){
+    e.preventDefault();
+    stopBarcodeScanner();
+  }
+});
 
 function openProduct(){ productForm(); }
 function editProduct(id){ const p=db.products.find(x=>x.id===id); if(p) productForm(p); }
@@ -3279,12 +3356,13 @@ function stopCam(){
   camGen++;
   releaseCamTracks();
   camKind='';
+  hideCamDiag();
 }
 function cameraSheetOpen(){
   return !!($('camStage') && !$('camStage').hidden);
 }
 function formScannerOpen(){
-  return camScanTarget==='form' && !!($('scanDlg') && $('scanDlg').open);
+  return camScanTarget==='form' && !!($('camStage') && !$('camStage').hidden);
 }
 function showFormResume(){
   showCamResume('barcode');
@@ -3296,6 +3374,7 @@ function onCamVisibility(hidden){
   const form=formScannerOpen();
   if(!sheet && !form) return;
   const videoEl=$('camVideo');
+  if(videoEl) releaseOtherVideos(videoEl);
   if(!videoEl){
     if(sheet && camKind) showCamResume(camKind);
     else if(form) showFormResume();
@@ -3451,6 +3530,7 @@ function startCam(kind, target){
   // Задняя камера (facingMode environment) запрашивается один раз в createCameraSession, не здесь.
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ showCamFallback(kind); return; }
   const video=$('camVideo');
+  releaseOtherVideos(video);
   video.addEventListener('loadedmetadata', ()=>{ if($('camStage')&&!$('camStage').hidden) layoutCamFrame(); }, {once:true});
   if(camScanTarget==='form') syncFormFrame(video, gen);
   const begin=()=>{
@@ -3820,6 +3900,7 @@ function wireAddUi(){
   };
   $('camFormClose').onclick=()=>{ stopBarcodeScanner(); };
   $('camFormTorch').onclick=()=>{ toggleBarcodeTorch(); };
+  $('camHint').addEventListener('click', onCamHintTap);
   $('camShutter').onclick=()=>{ camShutter(); };
   $('camGallery').onclick=()=>{ plateMeal=addMeal; $('plateFile').click(); };
   $('camTorch').onclick=()=>{ toggleCamTorch(); };
@@ -3854,7 +3935,7 @@ function wireAddUi(){
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape') return;
     if($('copySheet')&&$('copySheet').open) return;
-    if($('scanDlg')&&$('scanDlg').open){ stopBarcodeScanner(); return; }
+    if($('dlg')&&$('dlg').classList.contains('scanning')){ e.preventDefault(); stopBarcodeScanner(); return; }
     if($('camStage')&&!$('camStage').hidden){ hideCamToSearch(); drawAddList(); return; }
     if($('addSheet')&&!$('addSheet').hidden){ closeAddSheet(); return; }
     if($('mealSheet')&&!$('mealSheet').hidden) closeMealDetail();
