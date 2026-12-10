@@ -1523,6 +1523,7 @@ function renderCatalog(){
 /* ============ ПРОДУКТ: ФОРМА (с OCR) ============ */
 let barcodeScanner=null;
 let barcodeNative=null;
+let frameDecoder=null;
 let barcodeFound=false;
 let barcodeTarget='form';
 const BARCODE_CACHE_KEY='kbzhu_barcode_v1';
@@ -1609,44 +1610,223 @@ function fillFromOCR(text) {
   if (cMatch) form.c.value = parseFloat(cMatch[1].replace(',', '.'));
 }
 
-function scannerVideoTrack(){
-  if(barcodeNative&&barcodeNative.track) return barcodeNative.track;
-  const video=document.querySelector('#barcodeReader video');
-  return video&&video.srcObject&&video.srcObject.getVideoTracks?video.srcObject.getVideoTracks()[0]:null;
+/* ============ КАМЕРА: ОДИН ПОТОК НА СЕССИЮ ============ */
+/* CAMERA_SESSION_START */
+function createCameraSession(env){
+  const getUserMedia=env.getUserMedia;
+  const constraints=env.constraints||{
+    audio:false,
+    video:{facingMode:{ideal:'environment'},width:{ideal:1280,max:1920},height:{ideal:720,max:1080}}
+  };
+  const hideMs=env.hideMs==null?60000:env.hideMs;
+  const setTimer=env.setTimeout||setTimeout;
+  const clearTimer=env.clearTimeout||clearTimeout;
+  let stream=null;
+  let pending=null;
+  let calls=0;
+  let video=null;
+  let torchOn=false;
+  let paused=true;
+  let hideTimer=null;
+  let epoch=0;
+
+  function trackOf(s){
+    if(!s||typeof s.getVideoTracks!=='function') return null;
+    const list=s.getVideoTracks()||[];
+    return list[0]||null;
+  }
+  function alive(s){
+    const t=trackOf(s);
+    return !!(t&&t.readyState==='live');
+  }
+  function stopTracks(s){
+    if(!s||typeof s.getTracks!=='function') return;
+    s.getTracks().forEach(t=>{ try{ t.stop(); }catch(e){} });
+  }
+  function detach(){
+    const current=video;
+    video=null;
+    if(!current) return;
+    try{ if(current.pause) current.pause(); }catch(e){}
+    try{ current.srcObject=null; }catch(e){}
+  }
+  function acquire(){
+    if(alive(stream)){
+      const t=trackOf(stream);
+      if(t && !paused) t.enabled=true;
+      return Promise.resolve(stream);
+    }
+    if(stream){
+      const dead=stream;
+      stream=null;
+      stopTracks(dead);
+    }
+    if(pending) return pending;
+    const epochAt=epoch;
+    calls+=1;
+    let requested;
+    try{ requested=getUserMedia(constraints); }
+    catch(err){ requested=Promise.reject(err); }
+    const run=Promise.resolve(requested).then(s=>{
+      if(pending===run) pending=null;
+      if(epoch!==epochAt){
+        stopTracks(s);
+        const err=new Error('camera-released');
+        err.name='AbortError';
+        throw err;
+      }
+      stream=s;
+      const t=trackOf(s);
+      if(t) t.enabled=!paused;
+      return s;
+    }, err=>{
+      if(pending===run) pending=null;
+      throw err;
+    });
+    pending=run;
+    return run;
+  }
+  async function attach(nextVideo){
+    paused=false;
+    const s=await acquire();
+    const t=trackOf(s);
+    if(paused||!nextVideo){
+      if(t && paused) t.enabled=false;
+      return s;
+    }
+    if(video && video!==nextVideo){
+      try{ if(video.pause) video.pause(); }catch(e){}
+      try{ video.srcObject=null; }catch(e){}
+    }
+    if(nextVideo.setAttribute){
+      nextVideo.setAttribute('playsinline','');
+      nextVideo.setAttribute('webkit-playsinline','');
+      nextVideo.setAttribute('muted','');
+    }
+    nextVideo.muted=true;
+    nextVideo.playsInline=true;
+    nextVideo.srcObject=s;
+    video=nextVideo;
+    if(t) t.enabled=true;
+    if(paused){
+      detach();
+      if(t) t.enabled=false;
+      return s;
+    }
+    if(nextVideo.play){
+      try{
+        const played=nextVideo.play();
+        if(played && typeof played.catch==='function') played.catch(()=>{});
+      }catch(e){}
+    }
+    if(torchOn && t && t.applyConstraints){
+      try{ await t.applyConstraints({advanced:[{torch:true}]}); }catch(e){}
+    }
+    return s;
+  }
+  function pause(){
+    paused=true;
+    const t=trackOf(stream);
+    if(t && torchOn && t.applyConstraints){
+      try{
+        const result=t.applyConstraints({advanced:[{torch:false}]});
+        if(result&&typeof result.catch==='function') result.catch(()=>{});
+      }catch(e){}
+    }
+    torchOn=false;
+    detach();
+    if(t && t.readyState==='live') t.enabled=false;
+  }
+  function release(){
+    epoch+=1;
+    paused=true;
+    torchOn=false;
+    if(hideTimer!=null){ clearTimer(hideTimer); hideTimer=null; }
+    const current=stream;
+    stream=null;
+    pending=null;
+    detach();
+    stopTracks(current);
+  }
+  function noteHidden(hidden){
+    if(hideTimer!=null){ clearTimer(hideTimer); hideTimer=null; }
+    if(!hidden) return;
+    hideTimer=setTimer(()=>{
+      hideTimer=null;
+      if(!env.isHidden || env.isHidden()) release();
+    }, hideMs);
+  }
+  function pagehide(){ release(); }
+  async function setTorch(on){
+    const t=trackOf(stream);
+    if(!t||typeof t.applyConstraints!=='function'){ torchOn=false; return false; }
+    await t.applyConstraints({advanced:[{torch:!!on}]});
+    torchOn=!!on;
+    return true;
+  }
+  function stats(){
+    const t=trackOf(stream);
+    return {calls, live:alive(stream), paused, torchOn, attached:!!video, enabled:!!(t&&t.enabled)};
+  }
+  return {
+    acquire, attach, pause, release, noteHidden, pagehide, setTorch,
+    torch:()=>torchOn,
+    track:()=>trackOf(stream),
+    attached:()=>video,
+    isLive:()=>alive(stream),
+    stats
+  };
 }
+/* CAMERA_SESSION_END */
+
+const cam=createCameraSession({
+  hideMs:60000,
+  getUserMedia(constraints){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      const err=new Error('camera-unavailable');
+      err.name='NotSupportedError';
+      return Promise.reject(err);
+    }
+    return navigator.mediaDevices.getUserMedia(constraints);
+  },
+  isHidden:()=>document.hidden
+});
+
+function scannerVideoTrack(){ return cam.track(); }
 async function enableTorchButton(){
   const btn=$('barcodeTorch'); if(!btn) return;
   const track=scannerVideoTrack();
   const caps=track&&track.getCapabilities?track.getCapabilities():{};
   btn.hidden=!(caps.torch);
-  if(caps.focusMode&&caps.focusMode.includes('continuous')){
+  btn.textContent=cam.torch()?'Фонарик выкл':'Фонарик';
+  if(caps.focusMode&&caps.focusMode.includes('continuous')&&track.applyConstraints){
     try{ await track.applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){}
   }
 }
 async function toggleBarcodeTorch(){
   const track=scannerVideoTrack(); if(!track) return;
-  const next=!barcodeNative||!barcodeNative.torchOn;
+  const next=!cam.torch();
   try{
-    await track.applyConstraints({advanced:[{torch:next}]});
-    if(barcodeNative) barcodeNative.torchOn=next;
+    await cam.setTorch(next);
     const btn=$('barcodeTorch'); if(btn) btn.textContent=next?'Фонарик выкл':'Фонарик';
   }catch(e){ console.warn('torch', e); }
 }
-async function stopBarcodeScanner(){
+function stopFormBarcodeLoop(){
   if(barcodeNative){
     barcodeNative.stopped=true;
-    if(barcodeNative.timer) cancelAnimationFrame(barcodeNative.timer);
-    try{ barcodeNative.stream.getTracks().forEach(t=>t.stop()); }catch(e){}
-    if(barcodeNative.video) barcodeNative.video.srcObject=null;
+    if(barcodeNative.timer){
+      if(barcodeNative.kind==='timeout') clearTimeout(barcodeNative.timer);
+      else cancelAnimationFrame(barcodeNative.timer);
+    }
     barcodeNative=null;
   }
-  if(barcodeScanner){
-    try{ await barcodeScanner.stop(); }catch(e){ console.warn('barcode stop', e); }
-    try{ barcodeScanner.clear(); }catch(e){}
-    barcodeScanner=null;
-  }
+}
+async function stopBarcodeScanner(){
+  stopFormBarcodeLoop();
   const panel=$('barcodePanel');
   if(panel) panel.hidden=true;
+  const sheetCam=$('camStage') && !$('camStage').hidden;
+  if(!sheetCam) cam.pause();
 }
 function acceptBarcode(code, cameraMs){
   if(barcodeFound||!isRetailBarcode(code)) return;
@@ -1662,21 +1842,11 @@ function acceptBarcode(code, cameraMs){
   }
   stopBarcodeScanner().then(()=>lookupBarcode(code, {cameraMs, target:'form'}));
 }
-async function startNativeBarcode(reader, status, formats, t0){
-  const stream=await navigator.mediaDevices.getUserMedia({
-    audio:false,
-    video:{ facingMode:{ideal:'environment'}, width:{ideal:1280,max:1920}, height:{ideal:720,max:1080} }
-  });
-  reader.innerHTML='<div class="barcode-stage"><video playsinline muted></video><div class="band"></div></div>';
-  const video=reader.querySelector('video');
-  video.srcObject=stream;
-  await video.play();
-  const track=stream.getVideoTracks()[0];
+function startNativeBarcode(video, status, formats, t0){
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d', {willReadFrequently:true});
   const detector=new BarcodeDetector({formats});
-  barcodeNative={stream, video, track, canvas, stopped:false, torchOn:false, timer:0};
-  await enableTorchButton();
+  barcodeNative={video, canvas, stopped:false, timer:0, kind:'raf'};
   status.textContent='Камера за '+Math.round(performance.now()-t0)+' мс. Держите штрихкод в рамке.';
   let busy=false, last=0;
   const tick=async (now)=>{
@@ -1701,66 +1871,105 @@ async function startNativeBarcode(reader, status, formats, t0){
   };
   barcodeNative.timer=requestAnimationFrame(tick);
 }
-async function startHtml5Barcode(status, t0){
-  if(typeof Html5Qrcode==='undefined'){
-    status.textContent='Сканер не загрузился. Проверьте интернет-соединение.';
-    return;
+function barcodeFrameDecoder(){
+  if(typeof Html5Qrcode==='undefined') return null;
+  let host=document.getElementById('barcodeFileHost');
+  if(!host){
+    host=document.createElement('div');
+    host.id='barcodeFileHost';
+    host.hidden=true;
+    document.body.appendChild(host);
   }
+  if(frameDecoder) return frameDecoder;
   const formats=window.Html5QrcodeSupportedFormats;
   const formatsToSupport=formats?[formats.EAN_13, formats.EAN_8, formats.UPC_A, formats.UPC_E].filter(v=>v!=null):undefined;
-  const onCode=code=>acceptBarcode(code, Math.round(performance.now()-t0));
-  const base={fps:15, qrbox:{width:260,height:110}, aspectRatio:1.777, disableFlip:true};
-  const withVideo={...base, videoConstraints:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}}};
-  const make=()=>new Html5Qrcode('barcodeReader', {verbose:false, formatsToSupport, experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-  barcodeScanner=make();
-  try{
-    await barcodeScanner.start({facingMode:'environment'}, withVideo, onCode, ()=>{});
-  }catch(err){
-    console.warn('barcode constraints', err);
-    try{ await barcodeScanner.stop(); }catch(e){}
-    try{ barcodeScanner.clear(); }catch(e){}
-    barcodeScanner=make();
-    try{
-      await barcodeScanner.start({facingMode:'environment'}, base, onCode, ()=>{});
-    }catch(err2){
-      console.error('barcode start', err2);
-      status.textContent='Не удалось открыть камеру. Разрешите доступ к камере и используйте HTTPS.';
-      await stopBarcodeScanner();
-      return;
-    }
+  frameDecoder=new Html5Qrcode('barcodeFileHost', {verbose:false, formatsToSupport, experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+  return frameDecoder;
+}
+function startHtml5Barcode(video, status, t0){
+  const decoder=barcodeFrameDecoder();
+  if(!decoder){
+    if(status) status.textContent='Сканер не загрузился. Проверьте интернет-соединение.';
+    return;
   }
-  status.textContent='Камера за '+Math.round(performance.now()-t0)+' мс. Держите штрихкод в рамке.';
-  enableTorchButton();
+  if(status) status.textContent='Камера за '+Math.round(performance.now()-t0)+' мс. Держите штрихкод в рамке.';
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d', {willReadFrequently:true});
+  barcodeNative={video, canvas, stopped:false, timer:0, kind:'timeout'};
+  let busy=false;
+  const tick=async()=>{
+    if(!barcodeNative||barcodeNative.stopped||barcodeFound) return;
+    if(!busy && video.readyState>=2 && video.videoWidth){
+      busy=true;
+      try{
+        const vw=video.videoWidth, vh=video.videoHeight;
+        const rw=Math.max(1, Math.floor(vw*0.86)), rh=Math.max(1, Math.floor(vh*0.36));
+        canvas.width=rw; canvas.height=rh;
+        ctx.drawImage(video, Math.floor((vw-rw)/2), Math.floor((vh-rh)/2), rw, rh, 0, 0, rw, rh);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve, 'image/jpeg', 0.92));
+        if(blob && barcodeNative && !barcodeNative.stopped && !barcodeFound){
+          const file=new File([blob], 'frame.jpg', {type:'image/jpeg'});
+          try{
+            const text=await decoder.scanFile(file, false);
+            if(text && barcodeNative && !barcodeNative.stopped){
+              acceptBarcode(text, Math.round(performance.now()-t0));
+              return;
+            }
+          }catch(e){}
+        }
+      }catch(e){ console.warn('barcode frame', e); }
+      busy=false;
+    }
+    if(barcodeNative && !barcodeNative.stopped) barcodeNative.timer=setTimeout(tick, 180);
+  };
+  barcodeNative.timer=setTimeout(tick, 180);
 }
 async function startBarcodeScanner(){
   const panel=$('barcodePanel'), status=$('barcodeStatus');
   if(!panel||!status) return;
   barcodeFound=false;
   barcodeTarget='form';
+  stopFormBarcodeLoop();
+  if(typeof stopDetectOnly==='function') stopDetectOnly();
   panel.hidden=false;
   status.textContent='Открываю камеру…';
   const t0=performance.now();
-  await stopBarcodeScanner();
-  panel.hidden=false;
   const reader=$('barcodeReader');
-  if(reader) reader.innerHTML='';
-  if(window.BarcodeDetector && navigator.mediaDevices){
+  if(reader && !reader.querySelector('video')){
+    reader.innerHTML='<div class="barcode-stage"><video playsinline muted autoplay></video><div class="band"></div></div>';
+  }
+  const video=reader&&reader.querySelector('video');
+  if(!video||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    status.textContent='Не удалось открыть камеру. Разрешите доступ к камере и используйте HTTPS.';
+    return;
+  }
+  try{
+    await cam.attach(video);
+  }catch(err){
+    if(err && (err.name==='AbortError' || err.message==='camera-released')) return;
+    console.warn('camera', err);
+    status.textContent='Не удалось открыть камеру. Разрешите доступ к камере и используйте HTTPS.';
+    return;
+  }
+  if(panel.hidden) return;
+  await enableTorchButton();
+  if(window.BarcodeDetector){
     try{
-      const supported=BarcodeDetector.getSupportedFormats?await BarcodeDetector.getSupportedFormats():['ean_13','ean_8','upc_a','upc_e'];
+      const fallback=['ean_13','ean_8','upc_a','upc_e'];
+      const supported=BarcodeDetector.getSupportedFormats?await BarcodeDetector.getSupportedFormats():fallback;
       const wanted=['ean_13','ean_8','upc_a','upc_e'].filter(f=>supported.includes(f));
-      await startNativeBarcode(reader, status, wanted.length?wanted:['ean_13','ean_8','upc_a','upc_e'], t0);
+      startNativeBarcode(video, status, wanted.length?wanted:fallback, t0);
       return;
     }catch(err){
       console.warn('native barcode', err);
       status.textContent='Встроенный сканер не открылся, пробую запасной…';
-      if(barcodeNative){ barcodeNative.stopped=true; try{ barcodeNative.stream.getTracks().forEach(t=>t.stop()); }catch(e){} barcodeNative=null; }
-      if(reader) reader.innerHTML='';
+      stopFormBarcodeLoop();
     }
   }
-  await startHtml5Barcode(status, t0);
+  startHtml5Barcode(video, status, t0);
 }
 
-function openBarcodeProduct(){ productForm(); requestAnimationFrame(()=>requestAnimationFrame(()=>startBarcodeScanner())); }
+function openBarcodeProduct(){ productForm(); startBarcodeScanner(); }
 
 function barcodeDigits(code){ return String(code??'').replace(/\D/g,'').slice(0,20); }
 function barcodeAliases(code){
@@ -1895,7 +2104,7 @@ function guessCategory(tags){
   return (map.find(([key])=>text.includes(key))||[])[1]||'';
 }
 
-$('dlg').addEventListener('close',()=>{ stopBarcodeScanner(); });
+$('dlg').addEventListener('close',()=>{ if(!$('dlg').open) stopBarcodeScanner(); });
 
 function openProduct(){ productForm(); }
 function editProduct(id){ const p=db.products.find(x=>x.id===id); if(p) productForm(p); }
@@ -2754,10 +2963,10 @@ function renderCalendar(year, month){
 /* ============ ДОБАВЛЕНИЕ: ЛИСТ КАК В YAZIO ============ */
 let addMeal='Завтрак';
 let portion=null;
-let camStream=null;
 let camKind='';
 let camGen=0;
 let camDetectTimer=0;
+let camSnapTimer=0;
 let camDetectStop=true;
 let camTorchOn=false;
 let mealDetailName='';
@@ -2855,27 +3064,74 @@ function layoutCamFrame(){
   $('camRight').style.cssText='left:'+(left+size)+'px;right:0;top:'+top+'px;height:'+size+'px';
   $('camHint').style.top=(top+size+14)+'px';
 }
-function releaseCamTracks(){
+function stopDetectOnly(){
   camDetectStop=true;
   if(camDetectTimer) cancelAnimationFrame(camDetectTimer);
   camDetectTimer=0;
-  if(camStream){
-    try{ camStream.getTracks().forEach(t=>t.stop()); }catch(e){}
-    camStream=null;
-  }
-  const video=$('camVideo');
-  if(video) video.srcObject=null;
+  if(camSnapTimer) clearTimeout(camSnapTimer);
+  camSnapTimer=0;
+}
+function releaseCamTracks(){
+  stopDetectOnly();
+  cam.pause();
   camTorchOn=false;
-  if(barcodeScanner){
-    const old=barcodeScanner;
-    barcodeScanner=null;
-    Promise.resolve().then(()=>old.stop()).catch(()=>{}).then(()=>{ try{ old.clear(); }catch(e){} });
-  }
+  const label=$('camTorch')&&$('camTorch').querySelector('span');
+  if(label) label.textContent='Вспышка';
 }
 function stopCam(){
   camGen++;
   releaseCamTracks();
   camKind='';
+}
+function cameraSheetOpen(){
+  return !!($('camStage') && !$('camStage').hidden);
+}
+function formScannerOpen(){
+  const panel=$('barcodePanel');
+  return !!(panel && !panel.hidden && $('dlg') && $('dlg').open);
+}
+function showFormResume(){
+  const status=$('barcodeStatus');
+  if(!status) return;
+  status.innerHTML='Камера выключена. <button type="button" class="secondary" id="camResume">Включить снова</button>';
+  const btn=$('camResume');
+  if(btn) btn.onclick=()=>{ startBarcodeScanner(); };
+}
+function onCamVisibility(hidden){
+  cam.noteHidden(!!hidden);
+  if(hidden) return;
+  const sheet=cameraSheetOpen();
+  const form=formScannerOpen();
+  if(!sheet && !form) return;
+  if(cam.isLive()){
+    const video=cam.attached();
+    if(video && video.isConnected && video.play){
+      const track=cam.track();
+      if(track) track.enabled=true;
+      const played=video.play();
+      if(played && played.catch) played.catch(()=>{});
+    }
+    return;
+  }
+  if(sheet && camKind) showCamResume(camKind);
+  else if(form) showFormResume();
+}
+function onCamPageHide(){
+  stopDetectOnly();
+  stopFormBarcodeLoop();
+  cam.pagehide();
+  if(cameraSheetOpen() && camKind) showCamResume(camKind);
+  else if(formScannerOpen()) showFormResume();
+}
+function showCamResume(kind){
+  camKind=kind||camKind;
+  const box=$('camFallback');
+  if(!box) return;
+  $('camFallbackText').textContent='Камера выключена, пока приложение было в фоне.';
+  $('camFallbackPick').textContent='Включить камеру';
+  $('camFallbackPick').dataset.action='resume';
+  box.hidden=false;
+  if($('camControls')) $('camControls').hidden=true;
 }
 function showCamFallback(kind, err){
   releaseCamTracks();
@@ -2887,6 +3143,7 @@ function showCamFallback(kind, err){
     ? 'Нет доступа к камере. Можно выбрать снимок из галереи.'
     : 'Камера не открылась. Можно выбрать снимок из галереи.';
   $('camFallbackPick').textContent=kind==='barcode'?'Выбрать снимок штрих-кода':'Выбрать фото';
+  $('camFallbackPick').dataset.action='';
   box.hidden=false;
   $('camControls').hidden=true;
   layoutCamFrame();
@@ -2898,27 +3155,15 @@ function refreshTorch(track){
   if($('camTorchSpacer')) $('camTorchSpacer').hidden=ok;
 }
 async function toggleCamTorch(){
-  const track=camStream&&camStream.getVideoTracks()[0];
+  const track=cam.track();
   if(!track) return;
-  const next=!camTorchOn;
+  const next=!cam.torch();
   try{
-    await track.applyConstraints({advanced:[{torch:next}]});
+    await cam.setTorch(next);
     camTorchOn=next;
     const label=$('camTorch')&&$('camTorch').querySelector('span');
     if(label) label.textContent=next?'Выкл':'Вспышка';
   }catch(e){ console.warn('torch', e); }
-}
-function attachCamVideo(stream){
-  camStream=stream;
-  const video=$('camVideo');
-  video.hidden=false;
-  video.setAttribute('playsinline','');
-  video.setAttribute('webkit-playsinline','');
-  video.muted=true;
-  video.autoplay=true;
-  video.playsInline=true;
-  video.srcObject=stream;
-  return video.play().catch(e=>{ console.warn('play', e); });
 }
 function runCamDetector(video){
   let detector;
@@ -2949,26 +3194,44 @@ function runCamDetector(video){
   };
   camDetectTimer=requestAnimationFrame(tick);
 }
-function startHtml5InCam(){
-  if(typeof Html5Qrcode==='undefined'){ showCamFallback('barcode'); return; }
-  const formats=window.Html5QrcodeSupportedFormats;
-  const formatsToSupport=formats?[formats.EAN_13,formats.EAN_8,formats.UPC_A,formats.UPC_E].filter(v=>v!=null):undefined;
-  const t0=performance.now();
-  barcodeTarget='meal';
+function runCamSnapshot(video){
+  const decoder=barcodeFrameDecoder();
+  if(!decoder){ showCamFallback('barcode'); return; }
+  camDetectStop=false;
   barcodeFound=false;
-  const reader=$('camReader');
-  if(reader) reader.innerHTML='';
-  $('camVideo').hidden=true;
-  const base={fps:12,qrbox:{width:240,height:240},aspectRatio:1,disableFlip:true};
-  const withVideo={...base,videoConstraints:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}};
-  const onCode=code=>acceptBarcode(code, Math.round(performance.now()-t0));
-  try{
-    barcodeScanner=new Html5Qrcode('camReader',{verbose:false,formatsToSupport,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-  }catch(e){ console.warn('html5', e); showCamFallback('barcode'); return; }
-  barcodeScanner.start({facingMode:'environment'}, withVideo, onCode, ()=>{}).catch(err=>{
-    console.warn('html5 cam', err);
-    showCamFallback('barcode', err);
-  });
+  barcodeTarget='meal';
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  let busy=false;
+  const tick=async()=>{
+    if(camDetectStop||barcodeFound||camKind!=='barcode') return;
+    if(!busy && video.readyState>=2 && video.videoWidth){
+      busy=true;
+      try{
+        const vw=video.videoWidth, vh=video.videoHeight;
+        const side=Math.max(1, Math.floor(Math.min(vw,vh)*0.72));
+        canvas.width=side; canvas.height=side;
+        ctx.drawImage(video, Math.floor((vw-side)/2), Math.floor((vh-side)/2), side, side, 0, 0, side, side);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.92));
+        if(blob && !camDetectStop && !barcodeFound){
+          const file=new File([blob],'frame.jpg',{type:'image/jpeg'});
+          try{
+            const text=await decoder.scanFile(file, false);
+            if(text && !camDetectStop && !barcodeFound){ acceptBarcode(text, null); return; }
+          }catch(e){}
+        }
+      }catch(e){ console.warn('cam frame', e); }
+      busy=false;
+    }
+    if(!camDetectStop) camSnapTimer=setTimeout(tick, 180);
+  };
+  camSnapTimer=setTimeout(tick, 180);
+}
+function startHtml5InCam(){
+  const video=$('camVideo');
+  if(!video){ showCamFallback('barcode'); return; }
+  video.hidden=false;
+  runCamSnapshot(video);
 }
 function startCam(kind){
   const gen=++camGen;
@@ -2981,26 +3244,38 @@ function startCam(kind){
   $('camVideo').hidden=false;
   layoutCamFrame();
   requestAnimationFrame(layoutCamFrame);
-  releaseCamTracks();
+  stopDetectOnly();
+  stopFormBarcodeLoop();
   camKind=kind;
+  // Задняя камера (facingMode environment) запрашивается один раз в createCameraSession, не здесь.
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ showCamFallback(kind); return; }
-  if(kind==='barcode' && !window.BarcodeDetector){ startHtml5InCam(); return; }
-  const pending=navigator.mediaDevices.getUserMedia({
-    audio:false,
-    video:{facingMode:{ideal:'environment'},width:{ideal:1280,max:1920},height:{ideal:720,max:1080}}
-  });
-  pending.then(async stream=>{
-    if(gen!==camGen || $('camStage').hidden || camKind!==kind){ try{ stream.getTracks().forEach(t=>t.stop()); }catch(e){} return; }
-    await attachCamVideo(stream);
-    const track=stream.getVideoTracks()[0];
+  const video=$('camVideo');
+  const same=cam.isLive() && cam.attached()===video && video.srcObject;
+  const begin=()=>{
+    if(gen!==camGen || $('camStage').hidden || camKind!==kind) return;
+    const track=cam.track();
     const caps=track&&track.getCapabilities?track.getCapabilities():{};
-    if(caps.focusMode&&caps.focusMode.includes('continuous')){
-      try{ await track.applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){}
+    if(caps.focusMode&&caps.focusMode.includes('continuous')&&track.applyConstraints){
+      track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
     }
     if(kind==='photo') refreshTorch(track);
-    else runCamDetector($('camVideo'));
+    else if(window.BarcodeDetector) runCamDetector(video);
+    else runCamSnapshot(video);
     layoutCamFrame();
+  };
+  if(same){
+    const track=cam.track();
+    if(track) track.enabled=true;
+    if(video.play){ const played=video.play(); if(played&&played.catch) played.catch(()=>{}); }
+    begin();
+    return;
+  }
+  cam.attach(video).then(()=>{
+    if(gen!==camGen || $('camStage').hidden || camKind!==kind) return;
+    begin();
   }).catch(err=>{
+    if(gen!==camGen) return;
+    if(err && (err.name==='AbortError' || err.message==='camera-released')) return;
     console.warn('camera', err);
     showCamFallback(kind, err);
   });
@@ -3345,6 +3620,13 @@ function wireAddUi(){
   $('camGallery').onclick=()=>{ plateMeal=addMeal; $('plateFile').click(); };
   $('camTorch').onclick=()=>{ toggleCamTorch(); };
   $('camFallbackPick').onclick=()=>{
+    if($('camFallbackPick').dataset.action==='resume'){
+      $('camFallbackPick').dataset.action='';
+      $('camFallback').hidden=true;
+      if($('camControls') && camKind==='photo') $('camControls').hidden=false;
+      startCam(camKind||'photo');
+      return;
+    }
     plateMeal=addMeal;
     if(camKind==='barcode') $('barcodeFile').click();
     else $('plateFile').click();
@@ -3362,7 +3644,8 @@ function wireAddUi(){
   $('copyDate').addEventListener('input', syncCopyLabel);
   $('copyDate').addEventListener('change', syncCopyLabel);
   window.addEventListener('resize',()=>{ if($('camStage')&&!$('camStage').hidden) layoutCamFrame(); });
-  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopCam(); });
+  document.addEventListener('visibilitychange',()=>{ onCamVisibility(document.hidden); });
+  window.addEventListener('pagehide',()=>{ onCamPageHide(); });
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape') return;
     if($('copySheet')&&$('copySheet').open) return;
