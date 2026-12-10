@@ -231,6 +231,124 @@ test('умершая дорожка запрашивается заново, ж�
   assert.equal(session.track(), streams[1].track);
 });
 
+async function flush(){
+  for(let i=0;i<8;i++) await Promise.resolve();
+}
+
+test('приглушённая дорожка не переиспользуется, видео готовится к автозапуску', async () => {
+  const { session, streams, calls } = clocked();
+  const video = makeVideo();
+  const attrs = [];
+  video.setAttribute = (name) => { attrs.push(name); };
+  await session.attach(video);
+  assert.equal(video.muted, true);
+  assert.equal(video.playsInline, true);
+  assert.equal(video.autoplay, true);
+  assert.ok(attrs.includes('autoplay'));
+  assert.ok(attrs.includes('playsinline'));
+  assert.ok(attrs.includes('muted'));
+  streams[0].track.muted = true;
+  session.pause();
+  await session.attach(video);
+  assert.equal(calls(), 2);
+  assert.equal(streams[0].track.stops, 1);
+  assert.equal(video.srcObject, streams[1]);
+  assert.equal(video.muted, true);
+});
+
+test('если за 1.5 с нет кадра, поток берётся заново один раз', async () => {
+  const { session, clock, streams, calls } = clocked();
+  const video = makeVideo();
+  video.videoWidth = 0;
+  let plays = 0;
+  video.play = () => { plays += 1; video.paused = false; return Promise.resolve(); };
+  await session.attach(video);
+  assert.equal(calls(), 1);
+  assert.equal(plays, 1);
+  assert.equal(video.srcObject, streams[0]);
+  clock.advance(1499);
+  await flush();
+  assert.equal(calls(), 1);
+  clock.advance(1);
+  await flush();
+  assert.equal(calls(), 2);
+  assert.equal(streams[0].track.stops, 1);
+  assert.equal(video.srcObject, streams[1]);
+  assert.equal(plays, 2);
+  clock.advance(5000);
+  await flush();
+  assert.equal(calls(), 2);
+});
+
+test('закрытие до появления кадра не открывает камеру ещё раз', async () => {
+  const { session, clock, calls } = clocked();
+  const video = makeVideo();
+  video.videoWidth = 0;
+  await session.attach(video);
+  session.pause();
+  clock.advance(2000);
+  await flush();
+  assert.equal(calls(), 1);
+  assert.equal(video.srcObject, null);
+});
+
+test('play повторяется после loadedmetadata', async () => {
+  const { session } = clocked();
+  const video = makeVideo();
+  video.videoWidth = 64;
+  const attrs = [];
+  video.setAttribute = (name) => { attrs.push(name); };
+  let onMeta = null;
+  video.addEventListener = (type, fn) => { if(type==='loadedmetadata') onMeta = fn; };
+  let plays = 0;
+  video.play = () => {
+    plays += 1;
+    if(plays===1) return Promise.reject(new Error('play'));
+    video.paused = false;
+    return Promise.resolve();
+  };
+  const pending = session.attach(video);
+  for(let i=0;i<12 && !onMeta;i++) await Promise.resolve();
+  assert.equal(typeof onMeta, 'function');
+  onMeta();
+  await pending;
+  assert.equal(plays, 2);
+  assert.equal(video.srcObject.getVideoTracks().length, 1);
+  assert.ok(attrs.includes('autoplay'));
+  assert.equal(video.muted, true);
+  assert.equal(video.playsInline, true);
+});
+
+test('play ждёт ненулевой размер видео', async () => {
+  const rafs = [];
+  let calls = 0;
+  const session = createCameraSession({
+    isHidden: () => false,
+    requestAnimationFrame(fn){ rafs.push(fn); },
+    getUserMedia(){
+      calls += 1;
+      return Promise.resolve(makeStream());
+    },
+  });
+  const video = makeVideo();
+  video.clientWidth = 0;
+  video.clientHeight = 0;
+  video.videoWidth = 10;
+  let played = false;
+  video.play = () => { played = true; video.paused = false; return Promise.resolve(); };
+  const pending = session.attach(video);
+  for(let i=0;i<12 && rafs.length===0;i++) await Promise.resolve();
+  assert.equal(played, false);
+  assert.ok(rafs.length>=1);
+  video.clientWidth = 390;
+  video.clientHeight = 844;
+  while(rafs.length) rafs.shift()();
+  await pending;
+  assert.equal(played, true);
+  assert.equal(calls, 1);
+  assert.equal(video.srcObject.getVideoTracks()[0].readyState, 'live');
+});
+
 test('ограничения камеры те же, что у быстрого сканера штрихкода', async () => {
   const { session, clock } = clocked();
   await session.attach(makeVideo());
