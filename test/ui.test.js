@@ -214,6 +214,53 @@ test('на карточках приёмов пищи нет кнопки «Ка
   assert.match(extractFn('copyMealFrom'), /copyEntries/);
 });
 
+test('сканер нового продукта на весь экран, а детектор штрихкода прежний', () => {
+  const form = extractFn('productForm');
+  assert.match(form, /startBarcodeScanner\(\)/);
+  assert.match(form, /Сканировать этикетку/);
+  assert.match(form, /ocrFile/);
+  assert.equal(form.includes('barcode-stage'), false);
+  assert.equal(form.includes('barcodePanel'), false);
+  assert.equal(html.includes('.barcode-stage'), false);
+  assert.equal(html.includes('height:220px'), false);
+  assert.match(html, /id="scanDlg"/);
+  assert.match(html, /class="scan-dlg"/);
+  assert.match(html, /100dvh/);
+  assert.match(html, /id="camFormTorch"/);
+  assert.match(html, />Фонарик</);
+  assert.match(html, /id="camFormClose"/);
+  assert.match(html, />Закрыть</);
+  assert.match(html, /safe-area-inset-bottom/);
+  assert.match(html, /safe-area-inset-left/);
+  assert.match(html, /safe-area-inset-top/);
+  const open = extractFn('startBarcodeScanner');
+  assert.match(open, /startCam\('barcode','form'\)/);
+  assert.equal(open.includes('getUserMedia'), false);
+  assert.equal(open.includes('barcode-stage'), false);
+  const native = extractFn('startNativeBarcode');
+  const fallback = extractFn('startHtml5Barcode');
+  assert.match(native, /vw\*0\.86/);
+  assert.match(native, /vh\*0\.36/);
+  assert.match(native, /now-last>70/);
+  assert.match(fallback, /vw\*0\.86/);
+  assert.match(fallback, /vh\*0\.36/);
+  assert.match(fallback, /setTimeout\(tick, 180\)/);
+  assert.match(extractFn('formScanFrame'), /rx=0\.86, ry=0\.36/);
+  assert.match(extractFn('layoutCamFrame'), /w\*0\.78, h\*0\.46, 340/);
+  assert.match(extractFn('startCam'), /startFormBarcodeDetect/);
+  assert.match(extractFn('startCam'), /getUserMedia/);
+  assert.match(extractFn('startCam'), /facingMode/);
+  const frame = loadFns(['formScanFrame']).formScanFrame;
+  const phone = frame(390, 844, 1280, 720);
+  assert.ok(phone.fw >= 280 && phone.fh >= 240, JSON.stringify(phone));
+  assert.ok(phone.fw / phone.fh <= 1.55, JSON.stringify(phone));
+  assert.ok(phone.fh + 1 >= phone.fw / 1.5, JSON.stringify(phone));
+  const pending = frame(390, 844, 0, 0);
+  assert.ok(pending.fw >= 300 && pending.fh >= 300, JSON.stringify(pending));
+  const wide = frame(800, 360, 1280, 720);
+  assert.ok(wide.fw / wide.fh <= 1.51 && wide.fh >= 120, JSON.stringify(wide));
+});
+
 test('лист добавления, камера, штрихкод и копирование есть в разметке', () => {
   const need = [
     'Что вы ели на завтрак?',
