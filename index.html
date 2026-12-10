@@ -1645,6 +1645,8 @@ function createCameraSession(env){
   let paused=true;
   let hideTimer=null;
   let epoch=0;
+  let frameTimer=null;
+  let frameRetryFor=null;
 
   function trackOf(s){
     if(!s||typeof s.getVideoTracks!=='function') return null;
@@ -1654,6 +1656,11 @@ function createCameraSession(env){
   function alive(s){
     const t=trackOf(s);
     return !!(t&&t.readyState==='live');
+  }
+  // iOS оставляет readyState live, но muted, когда кадров уже нет. Такой поток не переиспользуем.
+  function reusable(s){
+    const t=trackOf(s);
+    return !!(t && t.readyState==='live' && !t.muted);
   }
   function stopTracks(s){
     if(!s||typeof s.getTracks!=='function') return;
@@ -1666,8 +1673,81 @@ function createCameraSession(env){
     try{ if(current.pause) current.pause(); }catch(e){}
     try{ current.srcObject=null; }catch(e){}
   }
+  function clearFrameTimer(){
+    if(frameTimer!=null){ clearTimer(frameTimer); frameTimer=null; }
+  }
+  function primeVideo(el){
+    if(!el) return;
+    if(typeof el.setAttribute==='function'){
+      el.setAttribute('playsinline','');
+      el.setAttribute('webkit-playsinline','');
+      el.setAttribute('muted','');
+      el.setAttribute('autoplay','');
+    }
+    el.muted=true;
+    el.playsInline=true;
+    el.autoplay=true;
+  }
+  function invokePlay(el){
+    if(!el || typeof el.play!=='function') return Promise.resolve();
+    try{
+      const played=el.play();
+      if(played && typeof played.then==='function') return played;
+      return Promise.resolve();
+    }catch(e){
+      return Promise.reject(e);
+    }
+  }
+  function waitMeta(el){
+    return new Promise((resolve)=>{
+      let settled=false;
+      const finish=()=>{ if(settled) return; settled=true; resolve(); };
+      if(el && typeof el.addEventListener==='function') el.addEventListener('loadedmetadata', finish, {once:true});
+      else { finish(); return; }
+      setTimer(finish, 700);
+    });
+  }
+  async function playVideo(el){
+    primeVideo(el);
+    try{
+      await invokePlay(el);
+      return;
+    }catch(e){}
+    if(paused || video!==el) return;
+    await waitMeta(el);
+    if(paused || video!==el) return;
+    try{ await invokePlay(el); }catch(e){}
+  }
+  async function settleElement(el){
+    const raf=env.requestAnimationFrame;
+    if(typeof raf==='function') await new Promise((resolve)=>raf(resolve));
+    if(paused) return;
+    if(!el || typeof el.clientWidth!=='number' || typeof el.clientHeight!=='number') return;
+    let tries=0;
+    while((el.clientWidth===0 || el.clientHeight===0) && tries<12 && !paused){
+      tries++;
+      if(typeof raf==='function') await new Promise((resolve)=>raf(resolve));
+      else await new Promise((resolve)=>setTimer(resolve, 32));
+    }
+  }
+  function armFrameWatch(el){
+    clearFrameTimer();
+    if(!el || typeof el.videoWidth!=='number' || el.videoWidth>0) return;
+    if(frameRetryFor===el) return;
+    const epochAt=epoch;
+    frameTimer=setTimer(()=>{
+      frameTimer=null;
+      if(epoch!==epochAt || paused || video!==el || frameRetryFor===el) return;
+      if(el.videoWidth>0) return;
+      frameRetryFor=el;
+      const dead=stream;
+      stream=null;
+      stopTracks(dead);
+      attach(el, true).catch(()=>{});
+    }, 1500);
+  }
   function acquire(){
-    if(alive(stream)){
+    if(reusable(stream)){
       const t=trackOf(stream);
       if(t && !paused) t.enabled=true;
       return Promise.resolve(stream);
@@ -1702,7 +1782,11 @@ function createCameraSession(env){
     pending=run;
     return run;
   }
-  async function attach(nextVideo){
+  async function attach(nextVideo, isRetry){
+    if(!isRetry){
+      frameRetryFor=null;
+      clearFrameTimer();
+    }
     paused=false;
     const s=await acquire();
     const t=trackOf(s);
@@ -1714,14 +1798,17 @@ function createCameraSession(env){
       try{ if(video.pause) video.pause(); }catch(e){}
       try{ video.srcObject=null; }catch(e){}
     }
-    if(nextVideo.setAttribute){
-      nextVideo.setAttribute('playsinline','');
-      nextVideo.setAttribute('webkit-playsinline','');
-      nextVideo.setAttribute('muted','');
+    primeVideo(nextVideo);
+    await settleElement(nextVideo);
+    if(paused||!nextVideo){
+      if(t && paused) t.enabled=false;
+      return s;
     }
-    nextVideo.muted=true;
-    nextVideo.playsInline=true;
-    nextVideo.srcObject=s;
+    const stale=nextVideo.srcObject!==s || !(nextVideo.videoWidth>0);
+    if(stale){
+      try{ nextVideo.srcObject=null; }catch(e){}
+      nextVideo.srcObject=s;
+    }
     video=nextVideo;
     if(t) t.enabled=true;
     if(paused){
@@ -1729,19 +1816,23 @@ function createCameraSession(env){
       if(t) t.enabled=false;
       return s;
     }
-    if(nextVideo.play){
-      try{
-        const played=nextVideo.play();
-        if(played && typeof played.catch==='function') played.catch(()=>{});
-      }catch(e){}
+    await playVideo(nextVideo);
+    if(paused || video!==nextVideo){
+      if(paused){
+        detach();
+        if(t && t.readyState==='live') t.enabled=false;
+      }
+      return s;
     }
     if(torchOn && t && t.applyConstraints){
       try{ await t.applyConstraints({advanced:[{torch:true}]}); }catch(e){}
     }
+    if(!isRetry) armFrameWatch(nextVideo);
     return s;
   }
   function pause(){
     paused=true;
+    clearFrameTimer();
     const t=trackOf(stream);
     if(t && torchOn && t.applyConstraints){
       try{
@@ -1757,6 +1848,7 @@ function createCameraSession(env){
     epoch+=1;
     paused=true;
     torchOn=false;
+    clearFrameTimer();
     if(hideTimer!=null){ clearTimer(hideTimer); hideTimer=null; }
     const current=stream;
     stream=null;
@@ -1797,6 +1889,7 @@ function createCameraSession(env){
 
 const cam=createCameraSession({
   hideMs:60000,
+  requestAnimationFrame:(fn)=>requestAnimationFrame(fn),
   getUserMedia(constraints){
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
       const err=new Error('camera-unavailable');
@@ -3202,18 +3295,25 @@ function onCamVisibility(hidden){
   const sheet=cameraSheetOpen();
   const form=formScannerOpen();
   if(!sheet && !form) return;
-  if(cam.isLive()){
-    const video=cam.attached();
-    if(video && video.isConnected && video.play){
-      const track=cam.track();
-      if(track) track.enabled=true;
-      const played=video.play();
-      if(played && played.catch) played.catch(()=>{});
-    }
+  const videoEl=$('camVideo');
+  if(!videoEl){
+    if(sheet && camKind) showCamResume(camKind);
+    else if(form) showFormResume();
     return;
   }
-  if(sheet && camKind) showCamResume(camKind);
-  else if(form) showFormResume();
+  cam.attach(videoEl).then(()=>{
+    if($('camStage').hidden) return;
+    const box=$('camFallback');
+    if(box) box.hidden=true;
+    if($('camControls') && camKind==='photo') $('camControls').hidden=false;
+    if(camScanTarget==='form'){
+      const bar=$('camFormBar');
+      if(bar) bar.hidden=false;
+    }
+  }).catch(()=>{
+    if(sheet && camKind) showCamResume(camKind);
+    else if(form) showFormResume();
+  });
 }
 function onCamPageHide(){
   stopDetectOnly();
@@ -3353,7 +3453,6 @@ function startCam(kind, target){
   const video=$('camVideo');
   video.addEventListener('loadedmetadata', ()=>{ if($('camStage')&&!$('camStage').hidden) layoutCamFrame(); }, {once:true});
   if(camScanTarget==='form') syncFormFrame(video, gen);
-  const same=cam.isLive() && cam.attached()===video && video.srcObject;
   const begin=()=>{
     if(gen!==camGen || $('camStage').hidden || camKind!==kind) return;
     const track=cam.track();
@@ -3370,13 +3469,6 @@ function startCam(kind, target){
     else runCamSnapshot(video);
     layoutCamFrame();
   };
-  if(same){
-    const track=cam.track();
-    if(track) track.enabled=true;
-    if(video.play){ const played=video.play(); if(played&&played.catch) played.catch(()=>{}); }
-    begin();
-    return;
-  }
   cam.attach(video).then(()=>{
     if(gen!==camGen || $('camStage').hidden || camKind!==kind) return;
     begin();
