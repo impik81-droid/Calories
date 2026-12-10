@@ -248,9 +248,6 @@ label{font-size:12px;color:var(--muted);font-weight:700;display:block}
 .batch-calc b{color:var(--accent-dark)}
 .batch-card h3{margin:0 0 4px}
 .ocr-status{font-size:13px;color:var(--muted);margin:8px 0}
-.barcode-stage{position:relative;width:100%;height:220px;overflow:hidden;border-radius:14px;background:#000}
-.barcode-stage video{width:100%;height:100%;object-fit:cover}
-.barcode-stage .band{position:absolute;left:7%;right:7%;top:36%;height:28%;border:2px solid var(--accent);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.45);pointer-events:none}
 .sheet-label{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
 .food-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);cursor:pointer}
 .food-row .nm{flex:1;min-width:0}
@@ -277,6 +274,12 @@ dialog{
 }
 dialog::backdrop{background:rgba(16,24,32,.45)}
 dialog[open]{animation:sheet .28s cubic-bezier(.2,.8,.2,1)}
+dialog.scan-dlg{
+  inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;max-height:100dvh;
+  margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#000;color:#fff;box-shadow:none;
+}
+dialog.scan-dlg[open]{animation:none}
+dialog.scan-dlg::backdrop{background:#000}
 @keyframes sheet{from{transform:translateY(28px);opacity:.5}to{transform:none;opacity:1}}
 dialog h2{font-size:20px;margin:0}
 dialog .row{margin-bottom:6px}
@@ -379,6 +382,23 @@ button.cam-icon{
   display:flex;align-items:flex-end;justify-content:space-between;
   padding:12px 22px calc(18px + env(safe-area-inset-bottom));
 }
+.cam-formbar{
+  position:absolute;z-index:7;left:0;right:0;bottom:0;
+  display:flex;gap:12px;align-items:stretch;justify-content:center;
+  padding:12px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  background:linear-gradient(0deg,rgba(0,0,0,.62),transparent);
+}
+.cam-formbar[hidden]{display:none !important}
+button.cam-formbtn{
+  flex:1 1 160px;max-width:280px;min-height:56px;border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:14px 16px;
+  background:rgba(12,16,20,.78);color:#fff;box-shadow:none;
+  font-size:18px;font-weight:750;
+}
+#camStage.is-form .cam-topbar{
+  padding-left:calc(12px + env(safe-area-inset-left));
+  padding-right:calc(12px + env(safe-area-inset-right));
+}
+#camStage.is-form button.cam-icon{width:48px;height:48px}
 button.cam-sidebtn,span.cam-sidebtn{
   width:76px;min-height:64px;background:transparent;color:#fff;box-shadow:none;
   display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;
@@ -422,6 +442,7 @@ button.shutter i{width:60px;height:60px;border-radius:50%;background:#fff;displa
 .icon-actions button{padding:8px 10px;font-size:13px;border-radius:12px}
 @media(min-width:700px){
   dialog{margin:auto;border-radius:24px;width:min(520px,92vw)}
+  dialog.scan-dlg{width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;border-radius:0}
   .screen-cover{left:50%;right:auto;transform:translateX(-50%);border-left:1px solid var(--line);border-right:1px solid var(--line)}
 }
 @media(prefers-reduced-motion:reduce){
@@ -627,8 +648,13 @@ button.shutter i{width:60px;height:60px;border-radius:50%;background:#fff;displa
 <p id="camFallbackText">Камера недоступна.</p>
 <button type="button" id="camFallbackPick">Выбрать фото</button>
 </div>
+<div class="cam-formbar" id="camFormBar" hidden>
+<button type="button" class="cam-formbtn" id="camFormTorch" hidden>Фонарик</button>
+<button type="button" class="cam-formbtn" id="camFormClose">Закрыть</button>
 </div>
 </div>
+</div>
+<dialog id="scanDlg" class="scan-dlg" aria-label="Сканер штрихкода"></dialog>
 <div id="mealSheet" class="screen-cover" hidden>
 <div class="sheet-top">
 <button type="button" class="icon-round" id="mealBack" aria-label="Назад">‹</button>
@@ -1531,11 +1557,6 @@ function productForm(p={}){
       <button type="button" class="secondary" onclick="document.getElementById('ocrFile').click()">Сканировать этикетку</button>
       <input type="file" id="ocrFile" accept="image/*" hidden>
     </div>
-    <div id="barcodePanel" class="card" hidden style="margin:8px 0;padding:10px">
-      <div class="row"><b>Наведите камеру на штрихкод</b><div class="actions"><button type="button" class="ghost" id="barcodeTorch" hidden onclick="toggleBarcodeTorch()">Фонарик</button><button type="button" class="ghost" onclick="stopBarcodeScanner()">Закрыть</button></div></div>
-      <div id="barcodeReader" style="margin-top:8px"></div>
-      <div class="ocr-status" id="barcodeStatus">Запрашиваю доступ к камере…</div>
-    </div>
     <div class="ocr-status" id="ocrStatus"></div>
     <input type="hidden" name="barcode" value="${esc(p.barcode||'')}">
     <label>Название</label><input name="name" required value="${esc(p.name||'')}" >
@@ -1789,7 +1810,7 @@ const cam=createCameraSession({
 
 function scannerVideoTrack(){ return cam.track(); }
 async function enableTorchButton(){
-  const btn=$('barcodeTorch'); if(!btn) return;
+  const btn=$('camFormTorch')||$('barcodeTorch'); if(!btn) return;
   const track=scannerVideoTrack();
   const caps=track&&track.getCapabilities?track.getCapabilities():{};
   btn.hidden=!(caps.torch);
@@ -1803,7 +1824,7 @@ async function toggleBarcodeTorch(){
   const next=!cam.torch();
   try{
     await cam.setTorch(next);
-    const btn=$('barcodeTorch'); if(btn) btn.textContent=next?'Фонарик выкл':'Фонарик';
+    const btn=$('camFormTorch')||$('barcodeTorch'); if(btn) btn.textContent=next?'Фонарик выкл':'Фонарик';
   }catch(e){ console.warn('torch', e); }
 }
 function stopFormBarcodeLoop(){
@@ -1816,8 +1837,31 @@ function stopFormBarcodeLoop(){
     barcodeNative=null;
   }
 }
+function mountCamStage(host){
+  const stage=$('camStage');
+  if(stage && host && stage.parentElement!==host) host.appendChild(stage);
+}
 async function stopBarcodeScanner(){
   stopFormBarcodeLoop();
+  if(camScanTarget==='form'){
+    camGen++;
+    if(typeof stopDetectOnly==='function') stopDetectOnly();
+    camKind='';
+    camScanTarget='meal';
+    const stage=$('camStage');
+    if(stage){
+      stage.hidden=true;
+      stage.classList.remove('is-form');
+    }
+    const formBar=$('camFormBar'); if(formBar) formBar.hidden=true;
+    const fb=$('camFallback'); if(fb) fb.hidden=true;
+    const dlg=$('scanDlg');
+    if(dlg&&dlg.open) dlg.close();
+    mountCamStage($('addSheet'));
+    cam.pause();
+    sheetLock(false);
+    return;
+  }
   const panel=$('barcodePanel');
   if(panel) panel.hidden=true;
   const sheetCam=$('camStage') && !$('camStage').hidden;
@@ -1842,7 +1886,7 @@ function startNativeBarcode(video, status, formats, t0){
   const ctx=canvas.getContext('2d', {willReadFrequently:true});
   const detector=new BarcodeDetector({formats});
   barcodeNative={video, canvas, stopped:false, timer:0, kind:'raf'};
-  status.textContent='Камера за '+Math.round(performance.now()-t0)+' мс. Держите штрихкод в рамке.';
+  if(status) status.textContent='Камера за '+Math.round(performance.now()-t0)+' мс. Держите штрихкод в рамке.';
   let busy=false, last=0;
   const tick=async (now)=>{
     if(!barcodeNative||barcodeNative.stopped||barcodeFound) return;
@@ -1919,49 +1963,38 @@ function startHtml5Barcode(video, status, t0){
   };
   barcodeNative.timer=setTimeout(tick, 180);
 }
-async function startBarcodeScanner(){
-  const panel=$('barcodePanel'), status=$('barcodeStatus');
-  if(!panel||!status) return;
-  barcodeFound=false;
-  barcodeTarget='form';
-  stopFormBarcodeLoop();
-  if(typeof stopDetectOnly==='function') stopDetectOnly();
-  panel.hidden=false;
-  status.textContent='Открываю камеру…';
-  const t0=performance.now();
-  const reader=$('barcodeReader');
-  if(reader && !reader.querySelector('video')){
-    reader.innerHTML='<div class="barcode-stage"><video playsinline muted autoplay></video><div class="band"></div></div>';
-  }
-  const video=reader&&reader.querySelector('video');
-  if(!video||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    status.textContent='Не удалось открыть камеру. Разрешите доступ к камере и используйте HTTPS.';
-    return;
-  }
-  try{
-    await cam.attach(video);
-  }catch(err){
-    if(err && (err.name==='AbortError' || err.message==='camera-released')) return;
-    console.warn('camera', err);
-    status.textContent='Не удалось открыть камеру. Разрешите доступ к камере и используйте HTTPS.';
-    return;
-  }
-  if(panel.hidden) return;
-  await enableTorchButton();
+async function startFormBarcodeDetect(video, gen, t0){
+  const status=$('camHint');
   if(window.BarcodeDetector){
     try{
       const fallback=['ean_13','ean_8','upc_a','upc_e'];
       const supported=BarcodeDetector.getSupportedFormats?await BarcodeDetector.getSupportedFormats():fallback;
+      if(gen!==camGen || camScanTarget!=='form' || $('camStage').hidden) return;
       const wanted=['ean_13','ean_8','upc_a','upc_e'].filter(f=>supported.includes(f));
       startNativeBarcode(video, status, wanted.length?wanted:fallback, t0);
       return;
     }catch(err){
       console.warn('native barcode', err);
-      status.textContent='Встроенный сканер не открылся, пробую запасной…';
+      if(status) status.textContent='Встроенный сканер не открылся, пробую запасной…';
       stopFormBarcodeLoop();
     }
   }
+  if(gen!==camGen || camScanTarget!=='form' || $('camStage').hidden) return;
   startHtml5Barcode(video, status, t0);
+}
+async function startBarcodeScanner(){
+  if(!$('pf')) return;
+  const dlg=$('scanDlg'), stage=$('camStage');
+  if(!dlg||!stage) return;
+  barcodeFound=false;
+  barcodeTarget='form';
+  stopFormBarcodeLoop();
+  if(typeof stopDetectOnly==='function') stopDetectOnly();
+  mountCamStage(dlg);
+  stage.hidden=false;
+  if(!dlg.open) dlg.showModal();
+  sheetLock(true);
+  startCam('barcode','form');
 }
 
 function openBarcodeProduct(){ productForm(); startBarcodeScanner(); }
@@ -2100,6 +2133,7 @@ function guessCategory(tags){
 }
 
 $('dlg').addEventListener('close',()=>{ if(!$('dlg').open) stopBarcodeScanner(); });
+$('scanDlg').addEventListener('close',()=>{ if(camScanTarget==='form') stopBarcodeScanner(); });
 
 function openProduct(){ productForm(); }
 function editProduct(id){ const p=db.products.find(x=>x.id===id); if(p) productForm(p); }
@@ -2959,6 +2993,8 @@ function renderCalendar(year, month){
 let addMeal='Завтрак';
 let portion=null;
 let camKind='';
+let camScanTarget='meal';
+let camT0=0;
 let camGen=0;
 let camDetectTimer=0;
 let camSnapTimer=0;
@@ -3024,15 +3060,20 @@ function showPortionChrome(){
 }
 function paintCamChrome(kind){
   const stage=$('camStage');
+  const form=camScanTarget==='form' && kind==='barcode';
   stage.classList.toggle('is-barcode', kind==='barcode');
   stage.classList.toggle('is-photo', kind==='photo');
-  $('camBack').hidden=kind==='barcode';
-  $('camClose').hidden=kind!=='barcode';
-  $('camTitle').textContent=kind==='barcode'?'Сканировать штрих-код':addMeal;
-  $('camHint').textContent=kind==='barcode'
-    ? 'Держите штрих-код в кадре, чтобы просканировать его.'
-    : 'Убедитесь, что блюдо хорошо освещено и полностью в кадре.';
+  stage.classList.toggle('is-form', form);
+  $('camBack').hidden=kind==='barcode' || form;
+  $('camClose').hidden=!(kind==='barcode' || form);
+  $('camTitle').textContent=form?'Наведите камеру на штрихкод':(kind==='barcode'?'Сканировать штрих-код':addMeal);
+  $('camHint').textContent=form
+    ? 'Открываю камеру…'
+    : (kind==='barcode'
+      ? 'Держите штрих-код в кадре, чтобы просканировать его.'
+      : 'Убедитесь, что блюдо хорошо освещено и полностью в кадре.');
   $('camControls').hidden=kind!=='photo';
+  const formBar=$('camFormBar'); if(formBar) formBar.hidden=!form;
   $('camFallback').hidden=true;
   if($('camTorch')) $('camTorch').hidden=true;
   if($('camTorchSpacer')) $('camTorchSpacer').hidden=false;
@@ -3040,24 +3081,92 @@ function paintCamChrome(kind){
   if(label) label.textContent='Вспышка';
   camTorchOn=false;
 }
+function formScanFrame(stageW, stageH, vidW, vidH){
+  if(!(stageW>0 && stageH>0)) return {fw:0, fh:0, left:0, top:0};
+  if(!(vidW>0 && vidH>0)){
+    const side=Math.round(Math.min(stageW*0.86, stageH*0.52, 480));
+    return {fw:side, fh:side, left:Math.round((stageW-side)/2), top:Math.round(Math.max(0,(stageH-side)/2))};
+  }
+  const rx=0.86, ry=0.36;
+  const scale=Math.max(stageW/vidW, stageH/vidH);
+  const offX=(vidW*scale-stageW)/2, offY=(vidH*scale-stageH)/2;
+  const x=((vidW*(1-rx))/2)*scale-offX;
+  const y=((vidH*(1-ry))/2)*scale-offY;
+  const w=vidW*rx*scale, h=vidH*ry*scale;
+  const ix=Math.max(0, x), iy=Math.max(0, y);
+  const iw=Math.max(1, Math.min(stageW, x+w)-ix);
+  const ih=Math.max(1, Math.min(stageH, y+h)-iy);
+  let fw=Math.min(iw, stageW*0.88);
+  let fh=Math.min(ih, stageH*0.7);
+  if(fh>0 && fw/fh>1.5) fw=fh*1.5;
+  if(fh>fw) fh=fw;
+  fw=Math.round(fw); fh=Math.round(fh);
+  let left=Math.round(ix+(iw-fw)/2);
+  let top=Math.round(iy+(ih-fh)/2);
+  left=Math.max(0, Math.min(stageW-fw, left));
+  top=Math.max(0, Math.min(stageH-fh, top));
+  return {fw, fh, left, top};
+}
 function layoutCamFrame(){
   const stage=$('camStage');
   if(!stage||stage.hidden) return;
   const w=stage.clientWidth, h=stage.clientHeight;
   if(!w||!h) return;
-  const size=Math.round(Math.min(w*0.78, h*0.46, 340));
-  const left=Math.round((w-size)/2);
-  const top=Math.round(Math.max(96, h*0.2));
+  let fw, fh, left, top;
+  if(stage.classList.contains('is-form')){
+    const video=$('camVideo');
+    const box=formScanFrame(w, h, video&&video.videoWidth, video&&video.videoHeight);
+    fw=box.fw; fh=box.fh; left=box.left; top=box.top;
+    const topBar=stage.querySelector('.cam-topbar');
+    const bot=$('camFormBar');
+    const topH=topBar?topBar.offsetHeight:0;
+    const botH=bot&&!bot.hidden?bot.offsetHeight:0;
+    if(top<topH+6) top=topH+6;
+    const limit=h-botH-8;
+    if(top+fh>limit){
+      const fit=Math.max(80, limit-top);
+      if(fh>fit && fh>0){
+        const scale=fit/fh;
+        fw=Math.max(80, Math.round(fw*scale));
+        fh=Math.round(fh*scale);
+        left=Math.max(0, Math.round((w-fw)/2));
+      }
+      top=Math.min(top, Math.max(topH+6, limit-fh));
+    }
+  }else{
+    const size=Math.round(Math.min(w*0.78, h*0.46, 340));
+    fw=fh=size;
+    left=Math.round((w-size)/2);
+    top=Math.round(Math.max(96, h*0.2));
+  }
   const frame=$('camFrame');
-  frame.style.width=size+'px';
-  frame.style.height=size+'px';
+  frame.style.width=fw+'px';
+  frame.style.height=fh+'px';
   frame.style.left=left+'px';
   frame.style.top=top+'px';
   $('camTop').style.cssText='left:0;right:0;top:0;height:'+top+'px';
-  $('camBottom').style.cssText='left:0;right:0;top:'+(top+size)+'px;bottom:0';
-  $('camLeft').style.cssText='left:0;width:'+left+'px;top:'+top+'px;height:'+size+'px';
-  $('camRight').style.cssText='left:'+(left+size)+'px;right:0;top:'+top+'px;height:'+size+'px';
-  $('camHint').style.top=(top+size+14)+'px';
+  $('camBottom').style.cssText='left:0;right:0;top:'+(top+fh)+'px;bottom:0';
+  $('camLeft').style.cssText='left:0;width:'+left+'px;top:'+top+'px;height:'+fh+'px';
+  $('camRight').style.cssText='left:'+(left+fw)+'px;right:0;top:'+top+'px;height:'+fh+'px';
+  if(!stage.classList.contains('is-form')) $('camHint').style.top=(top+fh+14)+'px';
+  else{
+    const bot=$('camFormBar');
+    const botH=bot&&!bot.hidden?bot.offsetHeight:0;
+    const hintTop=top+fh+14;
+    $('camHint').style.top=(hintTop+40<h-botH ? hintTop : Math.max(8, top-40))+'px';
+  }
+}
+function syncFormFrame(video, gen){
+  let n=0;
+  const step=()=>{
+    if(gen!==camGen || camScanTarget!=='form') return;
+    const stage=$('camStage');
+    if(!stage||stage.hidden) return;
+    layoutCamFrame();
+    if((video&&video.videoWidth) || n++>40) return;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function stopDetectOnly(){
   camDetectStop=true;
@@ -3082,15 +3191,10 @@ function cameraSheetOpen(){
   return !!($('camStage') && !$('camStage').hidden);
 }
 function formScannerOpen(){
-  const panel=$('barcodePanel');
-  return !!(panel && !panel.hidden && $('dlg') && $('dlg').open);
+  return camScanTarget==='form' && !!($('scanDlg') && $('scanDlg').open);
 }
 function showFormResume(){
-  const status=$('barcodeStatus');
-  if(!status) return;
-  status.innerHTML='Камера выключена. <button type="button" class="secondary" id="camResume">Включить снова</button>';
-  const btn=$('camResume');
-  if(btn) btn.onclick=()=>{ startBarcodeScanner(); };
+  showCamResume('barcode');
 }
 function onCamVisibility(hidden){
   cam.noteHidden(!!hidden);
@@ -3228,12 +3332,14 @@ function startHtml5InCam(){
   video.hidden=false;
   runCamSnapshot(video);
 }
-function startCam(kind){
+function startCam(kind, target){
   const gen=++camGen;
   camKind=kind;
+  camScanTarget=(kind==='barcode' && target==='form')?'form':'meal';
   barcodeFound=false;
+  camT0=performance.now();
   const toastEl=$('toast'); if(toastEl) toastEl.style.display='none';
-  if(kind==='barcode') barcodeTarget='meal';
+  if(kind==='barcode') barcodeTarget=camScanTarget;
   paintCamChrome(kind);
   $('camStage').hidden=false;
   $('camVideo').hidden=false;
@@ -3245,6 +3351,8 @@ function startCam(kind){
   // Задняя камера (facingMode environment) запрашивается один раз в createCameraSession, не здесь.
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ showCamFallback(kind); return; }
   const video=$('camVideo');
+  video.addEventListener('loadedmetadata', ()=>{ if($('camStage')&&!$('camStage').hidden) layoutCamFrame(); }, {once:true});
+  if(camScanTarget==='form') syncFormFrame(video, gen);
   const same=cam.isLive() && cam.attached()===video && video.srcObject;
   const begin=()=>{
     if(gen!==camGen || $('camStage').hidden || camKind!==kind) return;
@@ -3254,6 +3362,10 @@ function startCam(kind){
       track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
     }
     if(kind==='photo') refreshTorch(track);
+    else if(camScanTarget==='form'){
+      enableTorchButton();
+      startFormBarcodeDetect(video, gen, camT0);
+    }
     else if(window.BarcodeDetector) runCamDetector(video);
     else runCamSnapshot(video);
     layoutCamFrame();
@@ -3314,7 +3426,7 @@ async function onBarcodeFile(e){
     const scanner=new Html5Qrcode('camReader',{verbose:false,formatsToSupport});
     const text=await scanner.scanFile(file, false);
     try{ await scanner.clear(); }catch(err){}
-    barcodeTarget='meal';
+    barcodeTarget=camScanTarget==='form'?'form':'meal';
     barcodeFound=false;
     acceptBarcode(text, null);
   }catch(err){
@@ -3610,7 +3722,12 @@ function wireAddUi(){
   $('addList').onclick=onAddListClick;
   $('addManual').onclick=()=>productForm();
   $('camBack').onclick=()=>{ hideCamToSearch(); drawAddList(); };
-  $('camClose').onclick=()=>{ hideCamToSearch(); drawAddList(); };
+  $('camClose').onclick=()=>{
+    if(camScanTarget==='form'){ stopBarcodeScanner(); return; }
+    hideCamToSearch(); drawAddList();
+  };
+  $('camFormClose').onclick=()=>{ stopBarcodeScanner(); };
+  $('camFormTorch').onclick=()=>{ toggleBarcodeTorch(); };
   $('camShutter').onclick=()=>{ camShutter(); };
   $('camGallery').onclick=()=>{ plateMeal=addMeal; $('plateFile').click(); };
   $('camTorch').onclick=()=>{ toggleCamTorch(); };
@@ -3619,7 +3736,8 @@ function wireAddUi(){
       $('camFallbackPick').dataset.action='';
       $('camFallback').hidden=true;
       if($('camControls') && camKind==='photo') $('camControls').hidden=false;
-      startCam(camKind||'photo');
+      if(camScanTarget==='form'){ const bar=$('camFormBar'); if(bar) bar.hidden=false; }
+      startCam(camKind||'photo', camScanTarget);
       return;
     }
     plateMeal=addMeal;
@@ -3644,6 +3762,7 @@ function wireAddUi(){
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape') return;
     if($('copySheet')&&$('copySheet').open) return;
+    if($('scanDlg')&&$('scanDlg').open){ stopBarcodeScanner(); return; }
     if($('camStage')&&!$('camStage').hidden){ hideCamToSearch(); drawAddList(); return; }
     if($('addSheet')&&!$('addSheet').hidden){ closeAddSheet(); return; }
     if($('mealSheet')&&!$('mealSheet').hidden) closeMealDetail();
