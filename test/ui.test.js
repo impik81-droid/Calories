@@ -196,6 +196,24 @@ test('запись в дневник фиксирует КБЖУ активно�
   assert.equal(loose.fromBatch, false);
 });
 
+test('на карточках приёмов пищи нет кнопки «Как вчера»', () => {
+  assert.equal(html.includes('Как вчера'), false);
+  assert.equal(html.includes('meal-tools'), false);
+  const home = extractFn('renderHome');
+  assert.equal(home.includes('Как вчера'), false);
+  assert.equal(home.includes('copyMealFrom'), false);
+  assert.match(home, /openAddSheet/);
+  assert.match(home, /Ещё раз/);
+  assert.match(home, /duplicateEntry/);
+  assert.match(home, /Повторить день/);
+  assert.match(home, /openRepeat/);
+  assert.match(home, /class="plus"/);
+  const repeat = extractFn('openRepeat');
+  assert.match(repeat, /copyMealFrom/);
+  assert.match(repeat, /Вчера целиком/);
+  assert.match(extractFn('copyMealFrom'), /copyEntries/);
+});
+
 test('лист добавления, камера, штрихкод и копирование есть в разметке', () => {
   const need = [
     'Что вы ели на завтрак?',

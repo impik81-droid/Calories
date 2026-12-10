@@ -290,11 +290,9 @@ dialog .row{margin-bottom:6px}
 .bars .col i.ok{background:linear-gradient(180deg,#34D399,#0F9486)}
 .bars .col i.over{background:linear-gradient(180deg,#FB7185,var(--over))}
 .bars .col i.zero{background:var(--track)}
-.quick-row,.meal-tools,.statmodes{display:flex;gap:8px}
+.quick-row,.statmodes{display:flex;gap:8px}
 .quick-row{margin:0 0 12px}
-.quick-row button,.meal-tools button{flex:1}
-.meal-tools{padding:0 2px 10px}
-.meal-tools button{padding:8px 10px;font-size:13px}
+.quick-row button{flex:1}
 .statmodes{margin-bottom:8px;flex-wrap:wrap}
 .statmodes button,.daynav button{padding:8px 12px}
 .photo-item{padding:8px 0 6px;border-top:1px solid var(--line)}
@@ -1313,9 +1311,6 @@ function renderHome(){
           <div class="meal-sub">${fmt(t.k)} ккал${arr.length?` · ${arr.length} ${plural(arr.length,'запись','записи','записей')}`:''}</div>
         </button>
         <button type="button" class="plus" onclick="openAddSheet('${jsStr(m)}')" aria-label="Добавить в ${esc(m)}">${PLUS_SVG}</button>
-      </div>
-      <div class="meal-tools">
-        <button type="button" class="secondary" onclick="copyMealFrom(shiftIso(today(),-1),'${jsStr(m)}')">Как вчера</button>
       </div>
       <div class="entries">${entries||'<div class="empty-meal">Нажмите +, чтобы добавить еду</div>'}</div>
     </article>`;
